@@ -1,3 +1,4 @@
+import Conform.ChainIdTests
 import Conform.Suites
 
 /-!

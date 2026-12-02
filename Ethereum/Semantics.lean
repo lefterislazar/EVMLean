@@ -165,6 +165,8 @@ section Interpreter
 /-
 The fork is fixed for an execution: every function of the interpreter takes it
 as its first argument, and the recursive calls pass it on unchanged.
+The execution chain ID is likewise fixed, and defaults to the original chain
+ID for callers that do not supply it.
 -/
 variable (fork : Fork)
 
@@ -175,6 +177,7 @@ def call
   (gas source recipient t value value' inOffset inSize outOffset outSize : UInt256)
   (permission : Bool)
   (evmState : State)
+  (executionChainId : Nat := Ethereum.chainId)
     :
   Except EVM.ExecutionException (UInt256 × State)
 := do
@@ -209,6 +212,7 @@ def call
               (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
               (blocks := evmState.executionEnv.blocks)
               (w  := permission)                            -- I_w in Θ(.., I_W)
+              (executionChainId := executionChainId)
         else
           -- otherwise (σ, CCALLGAS(σ, μ, A), A, 0, ())
             (evmState.accountMap, .ofNat callgas, A', false, .empty)
@@ -248,6 +252,7 @@ def create
   (value offset size : UInt256)
   (salt : Option ByteArray)
   (evmState : State)
+  (executionChainId : Nat := Ethereum.chainId)
   : Except EVM.ExecutionException (UInt256 × State)
 := do
   let i := evmState.machineState.memory.readWithPadding offset.toNat size.toNat
@@ -280,6 +285,7 @@ def create
           I.blobVersionedHashes
           I.blocks
           I.perm
+          (executionChainId := executionChainId)
       match Λ with
         | (a, σ', g', A', z, o) =>
           (a, {evmState with accountMap := σ', substate := A'}, g', z, o)
@@ -307,10 +313,8 @@ def create
     change 1024 - (evmState.executionEnv.depth.val + 1) < 1024 - evmState.executionEnv.depth.val
     exact Nat.sub_lt_sub_left hDepth_lt (Nat.lt_succ_self _)
 
-def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
-  : EVM.Transformer
-:=
-    λ (evmState : State) ↦ do
+def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat)) (evmState : State)
+  (executionChainId : Nat := Ethereum.chainId) : Except EVM.ExecutionException State := do
     -- This will normally be called from `Ξ` (or `X`) with `fetchInstr` already having been called.
     -- That said, we sometimes want a `step : EVM.Transformer` and as such, we can decode on demand.
     let (instr, arg) := (instr.1, instr.2)
@@ -319,12 +323,13 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
     match instr with
       | .CREATE =>
         let (stack, value, offset, size) ← evmState.machineState.stack.pop3
-        let (x, state') ← create value offset size none evmStateCharged
+        let (x, state') ← create value offset size none evmStateCharged (executionChainId := executionChainId)
         .ok <| state'.replaceStackAndIncrPC (stack.push x)
       | .CREATE2 =>
         -- Exactly equivalent to CREATE except ζ ≡ μₛ[3]
         let (stack, value, offset, size, salt) ← evmState.machineState.stack.pop4
         let (x, state') ← create value offset size (some <| Ethereum.UInt256.toByteArray salt) evmStateCharged
+          (executionChainId := executionChainId)
         .ok <| state'.replaceStackAndIncrPC (stack.push x)
       | .CALL => do
         -- Names are from the YP, these are:
@@ -338,6 +343,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
         let (stack, μ₀, μ₁, μ₂, μ₃, μ₄, μ₅, μ₆) ← evmState.machineState.stack.pop7
         let (x, state') ←
           call gasCost μ₀ (.ofNat evmState.executionEnv.codeOwner) μ₁ μ₁ μ₂ μ₂ μ₃ μ₄ μ₅ μ₆ evmState.executionEnv.perm evmState
+            (executionChainId := executionChainId)
         let μ'ₛ := stack.push x -- μ′s[0] ≡ x
         let evmState' := state'.replaceStackAndIncrPC μ'ₛ
         .ok evmState'
@@ -354,6 +360,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
         let (stack, μ₀, μ₁, μ₂, μ₃, μ₄, μ₅, μ₆) ← evmState.machineState.stack.pop7
         let (x, state') ←
           call gasCost μ₀ (.ofNat evmState.executionEnv.codeOwner) (.ofNat evmState.executionEnv.codeOwner) μ₁ μ₂ μ₂ μ₃ μ₄ μ₅ μ₆ evmState.executionEnv.perm evmState
+            (executionChainId := executionChainId)
         let μ'ₛ := stack.push x -- μ′s[0] ≡ x
         let evmState' := state'.replaceStackAndIncrPC μ'ₛ
         .ok evmState'
@@ -369,6 +376,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
         let (stack, μ₀, μ₁, /-μ₂,-/ μ₃, μ₄, μ₅, μ₆) ← evmState.machineState.stack.pop6
         let (x, state') ←
           call gasCost μ₀ (.ofNat evmState.executionEnv.source) (.ofNat evmState.executionEnv.codeOwner) μ₁ ⟨0⟩ evmState.executionEnv.weiValue μ₃ μ₄ μ₅ μ₆ evmState.executionEnv.perm evmState
+            (executionChainId := executionChainId)
         let μ'ₛ := stack.push x -- μ′s[0] ≡ x
         let evmState' := state'.replaceStackAndIncrPC μ'ₛ
         .ok evmState'
@@ -385,6 +393,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
         let (stack, μ₀, μ₁, /- μ₂, -/ μ₃, μ₄, μ₅, μ₆) ← evmState.machineState.stack.pop6
         let (x, state') ←
           call gasCost μ₀ (.ofNat evmState.executionEnv.codeOwner) μ₁ μ₁ ⟨0⟩ ⟨0⟩ μ₃ μ₄ μ₅ μ₆ false evmState
+            (executionChainId := executionChainId)
         let μ'ₛ := stack.push x -- μ′s[0] ≡ x
         let evmState' := state'.replaceStackAndIncrPC μ'ₛ
         .ok evmState'
@@ -498,7 +507,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
       | .NUMBER => stateOp Ethereum.State.number evmStateCharged
       | .PREVRANDAO => executionEnvOp Ethereum.prevRandao evmStateCharged
       | .GASLIMIT => stateOp Ethereum.State.gasLimit evmStateCharged
-      | .CHAINID => stateOp Ethereum.State.chainId evmStateCharged
+      | .CHAINID => stateOp (fun _ => .ofNat executionChainId) evmStateCharged
       | .SELFBALANCE => stateOp Ethereum.State.selfbalance evmStateCharged
       | .BASEFEE => executionEnvOp Ethereum.basefee evmStateCharged
       | .BLOBHASH => unaryExecutionEnvOp blobhash evmStateCharged
@@ -670,7 +679,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
       | .SWAP14 => swap 14 evmStateCharged
       | .SWAP15 => swap 15 evmStateCharged
       | .SWAP16 => swap 16 evmStateCharged
-    termination_by evmState => (1024 - evmState.executionEnv.depth.val, 1, 0)
+    termination_by (1024 - evmState.executionEnv.depth.val, 1, 0)
     decreasing_by
       all_goals
         first
@@ -725,7 +734,7 @@ def Z (validJumps : Array UInt256) (w : Operation) (evmState : State)
       | some n => l.contains n
   notIn (o : Option UInt256) (l : Array UInt256) : Bool := not (belongs o l)
 
-def Xstep (validJumps : Array UInt256) (evmState : State)
+def Xstep (validJumps : Array UInt256) (evmState : State) (executionChainId : Nat := Ethereum.chainId)
   : Except EVM.ExecutionException (State × Option (HaltCause × ByteArray))
 := do
   let evmState0 := evmState
@@ -744,6 +753,7 @@ def Xstep (validJumps : Array UInt256) (evmState : State)
     | some (evmState, cost₂) =>
       -- depth reassignement bellow is ugly, but so is trying to prove that step does not change depth probably..
       let evmState' ← step cost₂ instr {evmState with executionEnv.depth := evmState0.executionEnv.depth}
+        (executionChainId := executionChainId)
       let evmState' := { evmState' with executionEnv := evmState0.executionEnv }
       -- Maybe we should restructure in a way such that it is more meaningful to compute
       -- gas independently, but the model has not been set up thusly and it seems
@@ -772,15 +782,17 @@ def Xstep (validJumps : Array UInt256) (evmState : State)
 /--
   Iterative progression of `step`
 -/
-def X (fuel : ℕ) (validJumps : Array UInt256) (evmState : State)
+def X (fuel : ℕ) (validJumps : Array UInt256) (evmState : State) (executionChainId : Nat := Ethereum.chainId)
   : Except EVM.ExecutionException (ExecutionResult State)
 := do
   match fuel with
     | 0 => .error .OutOfFuel
     | .succ f =>
-      let ⟨evmState',ret⟩ ← Xstep validJumps evmState
+      let ⟨evmState',ret⟩ ← Xstep validJumps evmState (executionChainId := executionChainId)
       match ret with -- The YP does this in a weird way.
-        | none => X f validJumps {evmState' with executionEnv.depth := evmState.executionEnv.depth}
+        | none =>
+          X f validJumps {evmState' with executionEnv.depth := evmState.executionEnv.depth}
+            (executionChainId := executionChainId)
         | some ⟨.revert, o⟩ =>
           .ok <| .revert evmState'.machineState.gasAvailable.toUInt256 o
         | some ⟨.success, o⟩ =>
@@ -805,6 +817,7 @@ def Ξ -- Type `Ξ` using `\GX` or `\Xi`
   (g : UInt256)
   (A : Substate)
   (I : ExecutionEnv)
+  (executionChainId : Nat := Ethereum.chainId)
     :
   Except
     EVM.ExecutionException
@@ -819,7 +832,7 @@ def Ξ -- Type `Ξ` using `\GX` or `\Xi`
             substate := A
             machineState.gasAvailable := .ofUInt256 g
         }
-      let result ← X (UInt256.toNat g + 1) (D_J I.code 0) freshEvmState
+      let result ← X (UInt256.toNat g + 1) (D_J I.code 0) freshEvmState (executionChainId := executionChainId)
       match result with
         | .success evmState' o =>
           let finalGas := evmState'.machineState.gasAvailable
@@ -847,6 +860,7 @@ def Lambda
   (blobVersionedHashes : List ByteArray)
   (blocks : ProcessedBlocks)
   (w : Bool)             -- permission to make modifications to the state
+  (executionChainId : Nat := Ethereum.chainId)
   :
   ( AccountAddress
   × AccountMap
@@ -916,7 +930,7 @@ def Lambda
     , blobVersionedHashes := blobVersionedHashes
     , blocks := blocks
     }
-  match Ξ σStar σ₀ g AStar exEnv with
+  match Ξ σStar σ₀ g AStar exEnv (executionChainId := executionChainId) with
     | .error _ =>
       -- if e == .OutOfFuel then throw .OutOfFuel
       (a, σ, ⟨0⟩, {AStar with createdAccounts := A.createdAccounts}, false, .empty)
@@ -1015,6 +1029,7 @@ def Θ
       (blobVersionedHashes : List ByteArray)
       (blocks : ProcessedBlocks)
       (w  : Bool)
+      (executionChainId : Nat := Ethereum.chainId)
         :
       (AccountMap × UInt256 × Substate × Bool × ByteArray)
 :=
@@ -1064,7 +1079,7 @@ def Θ
       | ToExecute.Precompiled p =>
         Ξ_PRECOMPILE fork p σ₁ g A I
       | ToExecute.Code _ =>
-        match Ξ σ₁ σ₀ g A I with
+        match Ξ σ₁ σ₀ g A I (executionChainId := executionChainId) with
           | .error _ =>
             -- Cannot techically happen
             -- if e == .OutOfFuel then throw .OutOfFuel
@@ -1162,6 +1177,7 @@ def Υ
   (blocks : ProcessedBlocks)
   (T : Transaction)
   (S_T : AccountAddress)
+  (executionChainId : Nat := Ethereum.chainId)
   : Except EVM.Exception (AccountMap × Substate × Bool × UInt256)
 := do
   let g₀ : ℕ := EVM.intrinsicGas fork T
@@ -1195,7 +1211,7 @@ def Υ
   -- EIP-7702 (Prague): authorizations are applied after the sender's nonce
   -- increment and persist even when execution fails.
   let (σ₀, authorities, authRefund) :=
-    if fork.spec.eip7702 then applyAuthorizations chainId T.authorizationList σ₀
+    if fork.spec.eip7702 then applyAuthorizations executionChainId T.authorizationList σ₀
     else (σ₀, ∅, 0)
   let accessList := T.getAccessList
   let AStar_K : List (AccountAddress × UInt256) := do -- (78)
@@ -1245,6 +1261,7 @@ def Υ
             T.blobVersionedHashes
             blocks
             true
+            (executionChainId := executionChainId)
         with
           | (_, σ_P, g', A, z, _) => pure (σ_P, g', A, z)
       | some t =>
@@ -1268,6 +1285,7 @@ def Υ
             T.blobVersionedHashes
             blocks
             true
+            (executionChainId := executionChainId)
         with
           | (σ_P, g',  A, z, _) => pure (σ_P, g', A, z)
   -- The amount to be refunded (82)
