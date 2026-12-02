@@ -28,6 +28,7 @@ def executeSystemCall
   (contract : AccountAddress)
   (input : ByteArray)
   (checked : Bool)
+  (executionChainId : Nat := Ethereum.chainId)
   : Except Exception (State × ByteArray)
 := do
   let code := s.accountMap.get? contract |>.option .empty (·.code)
@@ -53,6 +54,7 @@ def executeSystemCall
       []
       s.executionEnv.blocks
       true
+      (executionChainId := executionChainId)
   if checked ∧ ¬success then throw <| .BlockException .SYSTEM_CONTRACT_CALL_FAILED
   pure ({ s with accountMap := σ }, output)
 
@@ -207,6 +209,7 @@ def applyBody
   (fork : Fork)
   (s₀ : State)
   (block : DeserializedBlock)
+  (executionChainId : Nat := Ethereum.chainId)
   : Except Exception (State × List (UInt8 × ByteArray))
 := do
   let header := block.blockHeader
@@ -215,10 +218,12 @@ def applyBody
   -- EIP-4788 beacon block root
   let (s, _) ←
     executeSystemCall fork s₀ header BEACON_ROOTS_ADDRESS header.parentBeaconBlockRoot false
+      (executionChainId := executionChainId)
   -- EIP-2935 (Prague): parent block hash
   let (s, _) ←
     if fork.spec.eip2935 then
       executeSystemCall fork s header HISTORY_STORAGE_ADDRESS header.parentHash.toByteArray false
+        (executionChainId := executionChainId)
     else pure (s, .empty)
 
   -- Transactions execution
@@ -226,7 +231,7 @@ def applyBody
     block.transactions.array.foldlM
       (λ (s', blobGasUsed) trans ↦ do
         pure
-          ( ← applyTransaction fork chainId header blobGasUsed trans s'
+          ( ← applyTransaction fork executionChainId header blobGasUsed trans s'
           , blobGasUsed + getTotalBlobGas trans
           )
       )
@@ -243,8 +248,10 @@ def applyBody
         .BlockException .INVALID_DEPOSIT_EVENT_LAYOUT
     let (s, withdrawalRequests) ←
       executeSystemCall fork s header WITHDRAWAL_REQUEST_ADDRESS .empty true
+        (executionChainId := executionChainId)
     let (s, consolidationRequests) ←
       executeSystemCall fork s header CONSOLIDATION_REQUEST_ADDRESS .empty true
+        (executionChainId := executionChainId)
     pure (s, [(0, deposits), (1, withdrawalRequests), (2, consolidationRequests)])
   else
     pure (s, [])
@@ -262,7 +269,7 @@ def applyBlock (config : ChainConfig) (s : State) (rlp : ByteArray) : Except Exc
   if fork.spec.eip7934 ∧ rlp.size > MAX_RLP_BLOCK_SIZE then
     throw <| .BlockException .RLP_BLOCK_LIMIT_EXCEEDED
   let parent ← validateHeader fork s.executionEnv.blocks blockHeader
-  let (s, requests) ← applyBody fork { s with accountMap := parent.σ } block
+  let (s, requests) ← applyBody fork { s with accountMap := parent.σ } block (executionChainId := config.chainId)
   validateBlock fork s parent.blockHeader block requests
   pure
     { s with

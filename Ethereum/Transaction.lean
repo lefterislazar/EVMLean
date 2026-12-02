@@ -308,10 +308,12 @@ def executeTransaction
   (sender : AccountAddress)
   (s : State)
   (header : BlockHeader)
+  (executionChainId : Nat := Ethereum.chainId)
   : Except Exception State
 := do
   let (ypState, substate, statusCode, totalGasUsed) ←
     Υ fork s.accountMap header.baseFeePerGas header s.executionEnv.blocks transaction sender
+      (executionChainId := executionChainId)
   let cumulativeGasUsed := s.totalGasUsedInBlock + totalGasUsed.toNat
   pure
     { s with
@@ -343,7 +345,7 @@ def applyTransaction
 := do
   let S_T ←
     validateTransaction fork s.accountMap chainId header s.totalGasUsedInBlock blobGasUsedInBlock T
-  executeTransaction fork T S_T s header
+  executeTransaction fork T S_T s header (executionChainId := chainId)
 
 end EVM
 
