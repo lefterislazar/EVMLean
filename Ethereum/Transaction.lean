@@ -167,15 +167,15 @@ has used so far. Returns the sender.
 def validateTransaction
   (fork : Fork)
   (σ : AccountMap)
-  (chainId : ℕ)
-  (header : BlockHeader)
+  (env : BlockEnv)
   (totalGasUsedInBlock : ℕ)
   (blobGasUsedInBlock : ℕ)
   (T : Transaction)
   : Except Exception AccountAddress
 := do
-  let H_f := header.baseFeePerGas
-  if T.base.gasLimit.toNat + totalGasUsedInBlock > header.gasLimit then
+  let chainId := env.chainId
+  let H_f := env.baseFeePerGas
+  if T.base.gasLimit.toNat + totalGasUsedInBlock > env.blockGasLimit then
     throw <| .TransactionException .GAS_ALLOWANCE_EXCEEDED
   -- The blob gas of the block so far, with this transaction, must fit.
   -- Before Osaka the per-transaction blob limit is the block maximum, so a
@@ -231,7 +231,7 @@ def validateTransaction
         throw <| .TransactionException .PRIORITY_GREATER_THAN_MAX_FEE_PER_GAS
       if T.base.recipient = none then
         throw <| .TransactionException .TYPE_3_TX_CONTRACT_CREATION
-      if bt.maxFeePerBlobGas.toNat < header.getBlobGasprice fork then
+      if bt.maxFeePerBlobGas.toNat < env.blobGasPrice fork then
         .error (.TransactionException .INSUFFICIENT_MAX_FEE_PER_BLOB_GAS)
       -- Per-transaction blob limit: the block maximum until Osaka, where
       -- EIP-7594 caps it at 6.
@@ -311,9 +311,8 @@ def executeTransaction
   (sender : AccountAddress)
   : Except Exception (AccountMap × BlockOutput)
 := do
-  let header := env.header
   let (σ, substate, statusCode, totalGasUsed) ←
-    Υ fork σ header.baseFeePerGas header env.blockHashes T sender
+    Υ fork σ env T sender
   let cumulativeGasUsed := output.gasUsed + totalGasUsed.toNat
   pure
     ( σ
@@ -338,7 +337,6 @@ block's earlier transactions, in `output`, and executes it on `σ`.
 -/
 def applyTransaction
   (fork : Fork)
-  (chainId : ℕ)
   (env : BlockEnv)
   (σ : AccountMap)
   (output : BlockOutput)
@@ -346,7 +344,7 @@ def applyTransaction
   : Except Exception (AccountMap × BlockOutput)
 := do
   let S_T ←
-    validateTransaction fork σ chainId env.header output.gasUsed output.blobGasUsed T
+    validateTransaction fork σ env output.gasUsed output.blobGasUsed T
   executeTransaction fork env σ output T S_T
 
 end EVM

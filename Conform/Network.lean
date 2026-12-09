@@ -34,8 +34,8 @@ def parseNetwork? (s : String) : Option ForkNetwork :=
 
 /--
 The chain configuration of a fixture with the network `networkName` and the
-`config` object `config`. The model fixes the chain id and the blob schedule
-of each fork, so a fixture whose `config` disagrees is rejected.
+`config` object `config`. The model fixes the blob schedule of each fork, so
+a fixture whose `config` disagrees is rejected.
 -/
 def chainConfig (networkName : String) (config : Json) : Except String ChainConfig := do
   let some network := parseNetwork? networkName
@@ -44,8 +44,6 @@ def chainConfig (networkName : String) (config : Json) : Except String ChainConf
     match config.getObjVal? "chainid" with
     | .ok _ => getHexNat? config "chainid"
     | .error _ => pure 1
-  if chainId ≠ Ethereum.chainId then
-    throw s!"unsupported chain id: {chainId}"
   let schedules := (·.getD (.obj {})) (← config.getObjValAs? (Option Json) "blobSchedule")
   for fork in Fork.all do
     if let .ok entry := schedules.getObjVal? fork.name then
