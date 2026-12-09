@@ -9,6 +9,7 @@ import Ethereum.Crypto.RIPEMD160
 import Ethereum.Crypto.Secp256k1
 import Ethereum.Crypto.SHA256
 import Ethereum.State.TrieRoot
+import Ethereum.RLPDecode
 
 /-!
 # Tests of the cryptographic primitives

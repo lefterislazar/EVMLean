@@ -9,6 +9,7 @@ import Ethereum.State
 import Ethereum.StateOps
 import Ethereum.UInt256
 import Ethereum.Wheels
+import Ethereum.RLPDecode
 import Ethereum.EllipticCurves
 
 import Ethereum.Theory.PrecompileLemmas
@@ -43,6 +44,7 @@ import Ethereum.Maps.StorageMap
 import Ethereum.State.Account
 import Ethereum.State.AccountOps
 import Ethereum.State.Block
+import Ethereum.State.BlockDecode
 import Ethereum.State.BlockHeader
 import Ethereum.State.ExecutionEnv
 import Ethereum.State.Substate

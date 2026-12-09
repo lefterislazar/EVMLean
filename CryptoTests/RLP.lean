@@ -1,12 +1,12 @@
-import Ethereum.State.Block
+import Ethereum.State.BlockDecode
 
 /-!
 # Tests of the RLP decoder
 
 The decoder accepts only canonical encodings, so that each encoding decodes to
-exactly one tree. The conformance fixtures hardly exercise non-canonical
-input, so these checks run when this file is compiled: a failing `#guard`
-fails the build.
+exactly one tree (`deserializeRLP_roundtrip` proves the other direction). The
+conformance fixtures hardly exercise non-canonical input, so these checks run
+when this file is compiled: a failing `#guard` fails the build.
 -/
 
 namespace CryptoTests.RLP
@@ -16,17 +16,17 @@ open Ethereum
 private def bytes (l : List UInt8) : ByteArray := ⟨l.toArray⟩
 private def ones (n : ℕ) : ByteArray := bytes (List.replicate n 1)
 
-private def decodes (l : List UInt8) : Bool := (oneStepRLP (bytes l)).isSome
+private def decodes (l : List UInt8) : Bool := (deserializeRLP (bytes l)).isSome
 
 -- Canonical encodings
-#guard oneStepRLP (bytes [0x05]) == some (.inl (bytes [0x05]))
-#guard oneStepRLP (bytes [0x80]) == some (.inl .empty)
-#guard oneStepRLP (bytes [0x81, 0x80]) == some (.inl (bytes [0x80]))
-#guard oneStepRLP (bytes [0xc0]) == some (.inr [])
-#guard oneStepRLP (bytes [0xc4, 0x01, 0x82, 0x02, 0x03])
-  == some (.inr [bytes [0x01], bytes [0x82, 0x02, 0x03]])
-#guard (oneStepRLP (bytes [0xb8, 56] ++ ones 56)).isSome
-#guard (oneStepRLP (bytes [0xb9, 0x01, 0x00] ++ ones 256)).isSome
+#guard deserializeRLP (bytes [0x05]) == some (.𝔹 (bytes [0x05]))
+#guard deserializeRLP (bytes [0x80]) == some (.𝔹 .empty)
+#guard deserializeRLP (bytes [0x81, 0x80]) == some (.𝔹 (bytes [0x80]))
+#guard deserializeRLP (bytes [0xc0]) == some (.𝕃 [])
+#guard deserializeRLP (bytes [0xc4, 0x01, 0x82, 0x02, 0x03])
+  == some (.𝕃 [.𝔹 (bytes [0x01]), .𝔹 (bytes [0x02, 0x03])])
+#guard (deserializeRLP (bytes [0xb8, 56] ++ ones 56)).isSome
+#guard (deserializeRLP (bytes [0xb9, 0x01, 0x00] ++ ones 256)).isSome
 
 -- Decoding inverts encoding.
 #guard
@@ -39,10 +39,11 @@ private def decodes (l : List UInt8) : Bool := (oneStepRLP (bytes l)).isSome
 #guard !decodes [0x81, 0x05]                       -- a byte below `0x80` encodes itself
 #guard !decodes [0xb8, 0x01, 0x05]                 -- long form for a short string
 #guard !decodes [0xf8, 0x01, 0x05]                 -- long form for a short list
-#guard (oneStepRLP (bytes [0xb9, 0x00, 56] ++ ones 56)).isNone  -- length with a leading zero
+#guard (deserializeRLP (bytes [0xb9, 0x00, 56] ++ ones 56)).isNone  -- length with a leading zero
 #guard !decodes [0x83, 0x01]                       -- truncated string
 #guard !decodes [0xc2, 0x83, 0x01]                 -- list with a truncated item
 #guard !decodes [0xc3, 0x01, 0x02]                 -- list shorter than its prefix says
+#guard !decodes [0x05, 0x05]                       -- two items, not one
 
 -- Scalars have no leading zeros and fit their type.
 private def malformed : EVM.Exception := .BlockException .RLP_STRUCTURES_ENCODING

@@ -279,11 +279,6 @@ def sar (a b : UInt256) : UInt256 :=
   then UInt256.complement (UInt256.complement b >>> a)
   else b >>> a
 
-private partial def dbg_toHex (n : Nat) : String :=
-  if n < 16
-  then hexDigitRepr n
-  else (dbg_toHex (n / 16)) ++ hexDigitRepr (n % 16)
-
 def signextend (a b : UInt256) : UInt256 :=
   if a.toNat ≤ 31 then
     let test_bit := a * ⟨8⟩ + ⟨7⟩

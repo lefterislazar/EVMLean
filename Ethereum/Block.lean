@@ -1,6 +1,7 @@
 import Ethereum.Transaction
 import Ethereum.Requests
 import Ethereum.State.Withdrawal
+import Ethereum.State.BlockDecode
 
 /-!
 # Blocks
@@ -128,35 +129,35 @@ which its execution accumulates in `output`.
 def validateBlock
   (fork : Fork)
   (parentHeader : BlockHeader)
-  (block : DeserializedBlock)
+  (block : Block)
   (σ : AccountMap)
   (output : BlockOutput)
   : Except Exception Unit
 := do
 
   let MAX_BLOB_GAS_PER_BLOCK := fork.spec.blobSchedule.maxBlobGas
-  let blobGasUsed ← block.transactions.array.foldlM (init := 0) λ blobSum t ↦ do
+  let blobGasUsed ← block.transactions.foldlM (init := 0) λ blobSum t ↦ do
     let blobSum := blobSum + getTotalBlobGas t
     if blobSum > MAX_BLOB_GAS_PER_BLOCK then
       throw <| .TransactionException .TYPE_3_TX_MAX_BLOB_GAS_ALLOWANCE_EXCEEDED
     pure blobSum
 
-  if output.gasUsed ≠ block.blockHeader.gasUsed then
+  if output.gasUsed ≠ block.header.gasUsed then
     throw <| .BlockException .INVALID_GAS_USED
-  if block.blockHeader.timestamp ≤ parentHeader.timestamp then
+  if block.header.timestamp ≤ parentHeader.timestamp then
     throw <| .BlockException .INVALID_BLOCK_TIMESTAMP_OLDER_THAN_PARENT
-  if block.blockHeader.number ≠ parentHeader.number + 1 then
+  if block.header.number ≠ parentHeader.number + 1 then
     throw <| .BlockException .INVALID_BLOCK_NUMBER
-  if block.blockHeader.extraData.size > 32 then
+  if block.header.extraData.size > 32 then
     throw <| .BlockException .EXTRA_DATA_TOO_BIG
-  if block.blockHeader.gasLimit > 0x7fffffffffffffff then
+  if block.header.gasLimit > 0x7fffffffffffffff then
     throw <| .BlockException .GASLIMIT_TOO_BIG
-  if block.blockHeader.difficulty != 0 then
+  if block.header.difficulty != 0 then
     throw <| .BlockException .IMPORT_IMPOSSIBLE_DIFFICULTY_OVER_PARIS
   -- KEC (RLP []) = 0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347
   if
     0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347
-      != block.blockHeader.ommersHash.toNat
+      != block.header.ommersHash.toNat
   then
     throw <| .BlockException .IMPORT_IMPOSSIBLE_UNCLES_OVER_PARIS
   -- The body has no ommers either: a header can commit to none and the
@@ -164,40 +165,40 @@ def validateBlock
   if ¬block.ommers.isEmpty then
     throw <| .BlockException .IMPORT_IMPOSSIBLE_UNCLES_OVER_PARIS
 
-  if blobGasUsed != block.blockHeader.blobGasUsed.toNat then
+  if blobGasUsed != block.header.blobGasUsed.toNat then
       throw <| .BlockException .INCORRECT_BLOB_GAS_USED
 
   if blobGasUsed > MAX_BLOB_GAS_PER_BLOCK then
     throw <| .BlockException .BLOB_GAS_USED_ABOVE_LIMIT
 
-  if block.withdrawals.trieRoot ≠ block.blockHeader.withdrawalsRoot then
+  if block.withdrawalsRoot ≠ some block.header.withdrawalsRoot then
     throw <| .BlockException .INVALID_WITHDRAWALS_ROOT
 
   let computedStateHash : UInt256 :=
     stateTrieRoot σ.toPersistentAccountMap
     |>.option 0 fromByteArrayBigEndian
     |> .ofNat
-  if block.blockHeader.stateRoot ≠ computedStateHash then
+  if block.header.stateRoot ≠ computedStateHash then
     throw <| .BlockException .INVALID_STATE_ROOT
 
-  let expectedBloom := block.blockHeader.logsBloom
+  let expectedBloom := block.header.logsBloom
   let actualBloom := bloomFilter output.logs.join
   if expectedBloom ≠ actualBloom then
     throw <| .BlockException .INVALID_LOG_BLOOM
-  if block.transactions.trieRoot ≠ block.blockHeader.transRoot then
+  if block.transactionsRoot ≠ some block.header.transRoot then
     throw <| .BlockException .INVALID_TRANSACTIONS_ROOT
 
   let receiptsRoot :=
     TransactionReceipt.computeTrieRoot <|
       output.receipts.map TransactionReceipt.toTrieValue
-  if receiptsRoot ≠ some block.blockHeader.receiptRoot then
+  if receiptsRoot ≠ some block.header.receiptRoot then
     throw <| .BlockException .INVALID_RECEIPTS_ROOT
 
   -- EIP-7685 (Prague)
   if fork.spec.eip7685 then
     let requestsHash ←
       (computeRequestsHash output.requests).mapError λ _ ↦ .BlockException .INVALID_REQUESTS
-    if block.blockHeader.requestsHash ≠ some requestsHash then
+    if block.header.requestsHash ≠ some requestsHash then
       throw <| .BlockException .INVALID_REQUESTS
 
   pure ()
@@ -262,10 +263,10 @@ block of `chain`.
 def applyBlock
   (config : ChainConfig)
   (chain : BlockChain)
-  (block : DeserializedBlock)
+  (block : Block)
   : Except Exception BlockChain
 := do
-  let header := block.blockHeader
+  let header := block.header
   let fork := config.activeFork header.timestamp
   if fork.spec.eip7934 ∧ block.size > MAX_RLP_BLOCK_SIZE then
     throw <| .BlockException .RLP_BLOCK_LIMIT_EXCEEDED
@@ -273,7 +274,7 @@ def applyBlock
   validateHeader fork parent.blockHeader header
   let env : BlockEnv := ⟨header, parent.recentHashes⟩
   let (σ, output) ←
-    applyBody fork env parent.σ block.transactions.array block.withdrawals.array
+    applyBody fork env parent.σ block.transactions block.withdrawals
   validateBlock fork parent.blockHeader block σ output
   pure <| chain.push parent block.hash header σ
 

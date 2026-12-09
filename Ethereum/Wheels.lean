@@ -172,10 +172,12 @@ def ByteArray.get? (self : ByteArray) (n : Nat) : Option UInt8 :=
   then self.get n h
   else .none
 
-partial def Nat.toHex (n : Nat) : String :=
+def Nat.toHex (n : Nat) : String :=
   if n < 16
   then hexDigitRepr n
   else (toHex (n / 16)) ++ hexDigitRepr (n % 16)
+termination_by n
+decreasing_by omega
 
 def hexOfByte (byte : UInt8) : String :=
   hexDigitRepr (byte.toNat >>> 4 &&& 0b00001111) ++
@@ -275,80 +277,8 @@ inductive 𝕋 where
   deriving Repr, BEq
 
 
-/-!
-## RLP decoding
-
-The decoder accepts only canonical encodings, the outputs of `RLP`, so that
-an encoding decodes to exactly one tree and back: a single byte below `0x80`
-encodes itself, a length below 56 is in the short form, a long-form length
-has no leading zeros, and an item is all of its input, with no trailing bytes.
--/
-
-/--
-The prefix of the canonical RLP item at the start of `rlp`: whether it is a
-list, and the offset and length of its payload, which lies within `rlp`.
-`rlp` may continue after the item.
--/
-def prefixRLP (rlp : ByteArray) : Option (Bool × ℕ × ℕ) := do
-  let b := (← rlp[0]?).toNat
-  if b < 0x80 then
-    pure (false, 0, 1)
-  else if b ≤ 0xb7 then
-    let len := b - 0x80
-    -- A single byte below `0x80` encodes itself.
-    if len = 1 ∧ rlp.size > 1 ∧ (rlp.get! 1).toNat < 0x80 then none
-    item false 1 len
-  else if b ≤ 0xbf then
-    let lenOfLen := b - 0xb7
-    item false (1 + lenOfLen) (← longLength lenOfLen)
-  else if b ≤ 0xf7 then
-    item true 1 (b - 0xc0)
-  else
-    let lenOfLen := b - 0xf7
-    item true (1 + lenOfLen) (← longLength lenOfLen)
- where
-  item (isList : Bool) (offset len : ℕ) : Option (Bool × ℕ × ℕ) :=
-    if offset + len ≤ rlp.size then some (isList, offset, len) else none
-  /-- A long-form length of `lenOfLen` bytes: no leading zeros, and at least 56. -/
-  longLength (lenOfLen : ℕ) : Option ℕ := do
-    if rlp.size < 1 + lenOfLen ∨ rlp[1]? = some 0 then none
-    let len := Ethereum.fromByteArrayBigEndian (rlp.extract 1 (1 + lenOfLen))
-    if len < 56 then none
-    pure len
-
-/-- The size of the canonical RLP item at the start of `rlp`. -/
-def lengthRLP (rlp : ByteArray) : Option ℕ := do
-  let (_, offset, len) ← prefixRLP rlp
-  pure (offset + len)
-
-/-- The canonical RLP items whose concatenation is `rlp`, a list's payload. -/
-partial def separateListRLP (rlp : ByteArray) : Option (List ByteArray) := do
-  if rlp.isEmpty then pure []
-  else
-    let headLen ← lengthRLP rlp
-    let tail ← separateListRLP (rlp.extract headLen rlp.size)
-    pure <| rlp.extract 0 headLen :: tail
-
-/--
-Decodes one level of the canonical RLP item `rlp`: a byte array, or the
-encodings of the items of a list. `none` unless `rlp` is exactly one item.
--/
-def oneStepRLP (rlp : ByteArray) : Option (Sum ByteArray (List ByteArray)) := do
-  let (isList, offset, len) ← prefixRLP rlp
-  if offset + len ≠ rlp.size then none
-  let payload := rlp.extract offset (offset + len)
-  if isList then Sum.inr <$> separateListRLP payload else pure (.inl payload)
-
-/-- Decodes the canonical RLP encoding `rlp`. -/
-partial def deserializeRLP (rlp : ByteArray) : Option 𝕋 := do
-  match ← oneStepRLP rlp with
-    | .inl byteArray =>
-      some (.𝔹 byteArray)
-    | .inr list =>
-      let l ← list.mapM deserializeRLP
-      some (.𝕃 l)
-
-private def R_b (x : ByteArray) : Option ByteArray :=
+/-- The RLP encoding of the byte array `x` (Yellow Paper, Appendix B). -/
+def R_b (x : ByteArray) : Option ByteArray :=
   if x.size = 1 ∧ x.get! 0 < 128 then some x
   else
     if x.size < 56 then some <| [⟨128 + x.size⟩].toByteArray ++ x
@@ -360,17 +290,19 @@ private def R_b (x : ByteArray) : Option ByteArray :=
 
 mutual
 
-private def s (l : List 𝕋) : Option ByteArray :=
+/-- The concatenation of the RLP encodings of the items `l`. -/
+def R_s (l : List 𝕋) : Option ByteArray :=
   match l with
     | [] => some .empty
     | t :: ts =>
-      match RLP t, s ts with
+      match RLP t, R_s ts with
         | none     , _         => none
         | _        , none      => none
         | some rlpₗ, some rlpᵣ => rlpₗ ++ rlpᵣ
 
+/-- The RLP encoding of the list `l` (Yellow Paper, Appendix B). -/
 def R_l (l : List 𝕋) : Option ByteArray :=
-  match s l with
+  match R_s l with
     | none => none
     | some s_x =>
       if s_x.size < 56 then
@@ -422,13 +354,13 @@ private theorem R_b_some {x : ByteArray} (h : x.size < 2^64) :
 mutual
 
 private theorem s_some : ∀ (l : List 𝕋), 𝕋.rlpBoundList l < 2^64 →
-  ∃ r, s l = some r ∧ r.size ≤ 𝕋.rlpBoundList l
-  | [], _ => ⟨.empty, by simp [s], by simp⟩
+  ∃ r, R_s l = some r ∧ r.size ≤ 𝕋.rlpBoundList l
+  | [], _ => ⟨.empty, by simp [R_s], by simp⟩
   | t :: ts, h => by
     simp only [𝕋.rlpBoundList] at h ⊢
     obtain ⟨rₗ, hₗ, hsₗ⟩ := RLP_some t (by omega)
     obtain ⟨rᵣ, hᵣ, hsᵣ⟩ := s_some ts (by omega)
-    exact ⟨rₗ ++ rᵣ, by simp [s, hₗ, hᵣ], by simp; omega⟩
+    exact ⟨rₗ ++ rᵣ, by simp [R_s, hₗ, hᵣ], by simp; omega⟩
 
 /--
 `RLP` succeeds whenever the encoding is guaranteed to fit, i.e. whenever every
