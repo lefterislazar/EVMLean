@@ -34,7 +34,6 @@ theorem ByteArray_zeroes_size : ∀ n, (ByteArray.zeroes n).size = n := by
 
 namespace Ethereum
 
-def chainId : ℕ := 1
 
 def UInt256.toByteArray (val : UInt256) : ByteArray :=
   let b := BE val.toNat

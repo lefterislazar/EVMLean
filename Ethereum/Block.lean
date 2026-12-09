@@ -31,7 +31,6 @@ def executeSystemCall
   (checked : Bool)
   : Except Exception (AccountMap × ByteArray)
 := do
-  let header := env.header
   let code := σ.get? contract |>.option .empty (·.code)
   if code.isEmpty then
     if checked then throw <| .BlockException .SYSTEM_CONTRACT_EMPTY
@@ -42,18 +41,15 @@ def executeSystemCall
       σ
       default
       SYSTEM_ADDRESS
-      SYSTEM_ADDRESS
       contract
       (.Code code)
       (.ofNat SYSTEM_TRANSACTION_GAS)
-      (.ofNat header.baseFeePerGas)
       ⟨0⟩
       ⟨0⟩
       input
       0
-      header
-      []
-      env.blockHashes
+      env
+      { origin := SYSTEM_ADDRESS, gasPrice := env.baseFeePerGas, blobVersionedHashes := [] }
       true
   if checked ∧ ¬success then throw <| .BlockException .SYSTEM_CONTRACT_CALL_FAILED
   pure (σ, output)
@@ -218,20 +214,20 @@ def applyBody
   (withdrawals : Array Withdrawal)
   : Except Exception (AccountMap × BlockOutput)
 := do
-  let header := env.header
   -- EIP-4788 beacon block root
   let (σ, _) ←
-    executeSystemCall fork env σ BEACON_ROOTS_ADDRESS header.parentBeaconBlockRoot false
+    executeSystemCall fork env σ BEACON_ROOTS_ADDRESS env.parentBeaconBlockRoot false
   -- EIP-2935 (Prague): parent block hash
   let (σ, _) ←
     if fork.spec.eip2935 then
-      executeSystemCall fork env σ HISTORY_STORAGE_ADDRESS header.parentHash.toByteArray false
+      let parentHash := env.blockHashes.back?.getD ⟨0⟩
+      executeSystemCall fork env σ HISTORY_STORAGE_ADDRESS parentHash.toByteArray false
     else pure (σ, .empty)
 
   -- Transactions execution
   let (σ, output) ←
     transactions.foldlM
-      (λ (σ, output) T ↦ applyTransaction fork chainId env σ output T)
+      (λ (σ, output) T ↦ applyTransaction fork env σ output T)
       (σ, {})
 
   -- Withdrawals execution
@@ -272,7 +268,7 @@ def applyBlock
     throw <| .BlockException .RLP_BLOCK_LIMIT_EXCEEDED
   let parent ← findParent chain header
   validateHeader fork parent.blockHeader header
-  let env : BlockEnv := ⟨header, parent.recentHashes⟩
+  let env := BlockEnv.ofHeader config.chainId parent.recentHashes header
   let (σ, output) ←
     applyBody fork env parent.σ block.transactions block.withdrawals
   validateBlock fork parent.blockHeader block σ output

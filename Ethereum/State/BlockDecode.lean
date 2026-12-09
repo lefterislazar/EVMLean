@@ -5,9 +5,9 @@ import Ethereum.State.Block
 # Decoding blocks
 
 `deserializeBlock` accepts only well-formed blocks: canonical RLP (see
-`deserializeRLP`) of the shape of a block, whose fields have the types of the
-execution specs. A scalar has no leading zeros (zero is the empty byte array)
-and fits its type, and a hash, address, bloom or nonce has its exact size.
+`deserializeRLP`) of the shape of a block, whose fields have their types. A
+scalar has no leading zeros (zero is the empty byte array) and fits its type,
+and a hash, address, bloom or nonce has its exact size.
 
 Each parser comes with a proof that encoding what it parses gives back its
 input, so a decoded block encodes back to the bytes it was decoded from:
@@ -323,10 +323,7 @@ theorem parseAuthorization_inv {t : 𝕋} {a : Authorization} (h : parseAuthoriz
     simp_all [Authorization.to𝕋]
   · simp [Except.throw_ok_iff] at h
 
-/--
-The fields that every transaction type has. The execution specs do not bound
-the gas limit; the model holds it in 256 bits.
--/
+/-- The fields that every transaction type has. -/
 def parseBase
     (nonce : ByteArray) (nonceBound : ℕ) (gasLimit recipient value data r s : ByteArray) :
     Except EVM.Exception Transaction.Base := do

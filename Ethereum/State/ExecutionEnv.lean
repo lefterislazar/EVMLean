@@ -5,47 +5,89 @@ import Ethereum.State.BlockHeader
 namespace Ethereum
 
 /--
-The execution envorinment `I` `ExecutionEnv`. Section 9.3.
+What the executions in a block depend on, besides the state: the chain id,
+the fields of the block's header that the EVM reads, and the hashes of the
+block's most recent ancestors (at most 256, oldest first and the parent
+last), for `BLOCKHASH`.
+-/
+structure BlockEnv where
+  chainId               : ℕ
+  blockGasLimit         : ℕ
+  blockHashes           : Array UInt256
+  coinbase              : AccountAddress
+  number                : ℕ
+  baseFeePerGas         : ℕ
+  time                  : ℕ
+  prevRandao            : UInt256
+  excessBlobGas         : UInt64
+  parentBeaconBlockRoot : ByteArray
+  deriving Inhabited
+
+/-- The environment of the block with header `header` on the chain `chainId`. -/
+def BlockEnv.ofHeader (chainId : ℕ) (blockHashes : Array UInt256) (header : BlockHeader) :
+    BlockEnv :=
+  { chainId
+    blockGasLimit := header.gasLimit
+    blockHashes
+    coinbase := header.beneficiary
+    number := header.number
+    baseFeePerGas := header.baseFeePerGas
+    time := header.timestamp
+    prevRandao := header.prevRandao
+    excessBlobGas := header.excessBlobGas
+    parentBeaconBlockRoot := header.parentBeaconBlockRoot
+  }
+
+/-- The EIP-4844 blob base fee of the block, under the blob schedule of `fork`. -/
+def BlockEnv.blobGasPrice (fork : Fork) (env : BlockEnv) : ℕ :=
+  Ethereum.blobGasPrice fork env.excessBlobGas.toNat
+
+/--
+What the executions in a transaction depend on, besides the block: its
+sender `Iₒ`, its effective gas price `Iₚ` and the versioned hashes of its
+blobs (EIP-4844).
+-/
+structure TransactionEnv where
+  origin              : AccountAddress
+  gasPrice            : ℕ
+  blobVersionedHashes : List ByteArray
+  deriving Inhabited
+
+/--
+The execution environment `I`. Section 9.3.
 - `codeOwner` `Iₐ`
-- `sender`    `Iₒ`
 - `source`    `Iₛ`
 - `weiValue`  `Iᵥ`
-- `calldata` `I_d`
+- `calldata`  `I_d`
 - `code`      `I_b`
-- `gasPrice`  `Iₚ`
-- `header`    `I_H`
 - `depth`     `Iₑ`
 - `perm`      `I_w`
-- `blobVersionedHashes` the versioned hashes of the transaction's blobs (EIP-4844)
-- `blockHashes` the hashes of the most recent ancestors of the block, at most
-  256, oldest first and the parent last, for `BLOCKHASH`
+- `block`     the environment of the block, with `I_H`
+- `tx`        the environment of the transaction, with `Iₒ` and `Iₚ`
 -/
 structure ExecutionEnv where
   codeOwner : AccountAddress
-  sender    : AccountAddress
   source    : AccountAddress
   weiValue  : UInt256
-  calldata : ByteArray
+  calldata  : ByteArray
   code      : ByteArray
-  gasPrice  : ℕ
-  header    : BlockHeader
   depth     : Fin 1025
   perm      : Bool
-  blobVersionedHashes : List ByteArray
-  blockHashes : Array UInt256
+  block     : BlockEnv
+  tx        : TransactionEnv
   deriving Inhabited
 
 def prevRandao (e : ExecutionEnv) : UInt256 :=
-  e.header.prevRandao
+  e.block.prevRandao
 
 def basefee (e : ExecutionEnv) : UInt256 :=
-  .ofNat e.header.baseFeePerGas
+  .ofNat e.block.baseFeePerGas
 
 def ExecutionEnv.getBlobGasprice (fork : Fork) (e : ExecutionEnv) : UInt256 :=
-  .ofNat (e.header.getBlobGasprice fork)
+  .ofNat (e.block.blobGasPrice fork)
 
 def blobhash (e : ExecutionEnv) (i : UInt256) : UInt256 :=
-  e.blobVersionedHashes[i.toNat]?.option ⟨0⟩
+  e.tx.blobVersionedHashes[i.toNat]?.option ⟨0⟩
     (.ofNat ∘ fromByteArrayBigEndian)
 
 end Ethereum

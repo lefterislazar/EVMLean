@@ -22,8 +22,8 @@ def Transaction.blobVersionedHashes (t : Transaction) : List ByteArray :=
   | .blob t => t.blobVersionedHashes
   | _ => []
 
-def calcBlobFee (fork : Fork) (header: BlockHeader) (t : Transaction) : ℕ :=
-  let totalBlobGas := getTotalBlobGas t
-  totalBlobGas * header.getBlobGasprice fork
+/-- The blob fee of `t` in a block with excess blob gas `excessBlobGas` (EIP-4844). -/
+def calcBlobFee (fork : Fork) (excessBlobGas : UInt64) (t : Transaction) : ℕ :=
+  getTotalBlobGas t * blobGasPrice fork excessBlobGas.toNat
 
 end Ethereum
