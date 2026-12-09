@@ -2176,7 +2176,7 @@ theorem step_blockhash : ∀ (s : State),
                     (if s.executionEnv.header.number ≤ a.toNat || a.toNat + 256 < s.executionEnv.header.number then
                       ⟨0⟩
                     else
-                      s.executionEnv.blocks.map ProcessedBlock.hash |>.getD a.toNat ⟨0⟩) :: t,
+                      s.executionEnv.blockHashes.getD (s.executionEnv.blockHashes.size - (s.executionEnv.header.number - a.toNat)) ⟨0⟩) :: t,
                   machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gblockhash
                   machineState.pc := s.machineState.pc + ⟨1⟩
                   machineState.execLength := s.machineState.execLength + 1
@@ -4016,7 +4016,7 @@ theorem step_call : ∀ (s : State),
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
                 Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blocks := s.executionEnv.blocks) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
                   (s := source) (o := s.executionEnv.sender) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4164,7 +4164,7 @@ theorem step_call' : ∀ (s : State),
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
                 Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blocks := s.executionEnv.blocks) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
                   (s := source) (o := s.executionEnv.sender) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4224,7 +4224,7 @@ theorem step_callcode : ∀ (s : State),
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
                 Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blocks := s.executionEnv.blocks) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
                   (s := source) (o := s.executionEnv.sender) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4366,7 +4366,7 @@ theorem step_delegatecall : ∀ (s : State),
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
                 Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blocks := s.executionEnv.blocks) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
                   (s := source) (o := s.executionEnv.sender) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
                   (v := value) (v' := value') (d := i) (e := Iₑ + 1)
@@ -4504,7 +4504,7 @@ theorem step_staticcall : ∀ (s : State),
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
                 Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blocks := s.executionEnv.blocks) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
                   (s := source) (o := s.executionEnv.sender) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4644,7 +4644,7 @@ theorem step_create : ∀ (s : State),
           else
             if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 ∧ initCode.size ≤ 49152 then
               let (a, σ', g', A', z, o) :=
-                Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blocks := createState.executionEnv.blocks) σStar createState.σ₀ createState.substate
+                Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
                   Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                   (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
                   ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ none
@@ -4778,7 +4778,7 @@ theorem step_create : ∀ (s : State),
                     if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧
                         createState.executionEnv.depth < 1024 ∧ initCode.size ≤ 49152 then
                       let (a, σ', g', A', z, o) :=
-                        Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blocks := createState.executionEnv.blocks) σStar createState.σ₀ createState.substate
+                        Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
                           Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                           (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
                           ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ none
@@ -4956,7 +4956,7 @@ theorem step_create2 : ∀ (s : State),
           else
             if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 ∧ initCode.size ≤ 49152 then
               let (a, σ', g', A', z, o) :=
-                Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blocks := createState.executionEnv.blocks) σStar createState.σ₀ createState.substate
+                Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
                   Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                   (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
                   ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ ζ
@@ -5093,7 +5093,7 @@ theorem step_create2 : ∀ (s : State),
                     if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧
                         createState.executionEnv.depth < 1024 ∧ initCode.size ≤ 49152 then
                       let (a, σ', g', A', z, o) :=
-                        Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blocks := createState.executionEnv.blocks) σStar createState.σ₀ createState.substate
+                        Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
                           Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                           (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
                           ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ ζ

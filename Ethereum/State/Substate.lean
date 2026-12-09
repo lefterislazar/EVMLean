@@ -83,9 +83,10 @@ def bloomFilter (a : Array ByteArray) : ByteArray  :=
     ].map (lowOrder11Bits ∘ fromByteArrayBigEndian)
   set3Bits acc b := bitIndices b |>.foldl setBit acc
 
-def Substate.joinLogs (substate : Substate) : Array ByteArray :=
+/-- The addresses and topics of the logs, which the bloom filter commits to. -/
+def LogSeries.join (logSeries : LogSeries) : Array ByteArray :=
   Array.flatten <|
-    substate.logSeries.map
+    logSeries.map
       λ ⟨a, as, _⟩ ↦ (as.map UInt256.toByteArray).push a.toByteArray
 
 end Ethereum

@@ -207,7 +207,7 @@ def call
               (e  := Iₑ + 1)
               (H := evmState.executionEnv.header)
               (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
-              (blocks := evmState.executionEnv.blocks)
+              (blockHashes := evmState.executionEnv.blockHashes)
               (w  := permission)                            -- I_w in Θ(.., I_W)
         else
           -- otherwise (σ, CCALLGAS(σ, μ, A), A, 0, ())
@@ -278,7 +278,7 @@ def create
           salt
           I.header
           I.blobVersionedHashes
-          I.blocks
+          I.blockHashes
           I.perm
       match Λ with
         | (a, σ', g', A', z, o) =>
@@ -845,7 +845,7 @@ def Lambda
   (ζ : Option ByteArray) -- the salt (92)
   (H : BlockHeader)      -- "I_H has no special treatment and is determined from the blockchain"
   (blobVersionedHashes : List ByteArray)
-  (blocks : ProcessedBlocks)
+  (blockHashes : Array UInt256)
   (w : Bool)             -- permission to make modifications to the state
   :
   ( AccountAddress
@@ -914,7 +914,7 @@ def Lambda
     , depth     := e
     , perm      := w
     , blobVersionedHashes := blobVersionedHashes
-    , blocks := blocks
+    , blockHashes := blockHashes
     }
   match Ξ σStar σ₀ g AStar exEnv with
     | .error _ =>
@@ -1013,7 +1013,7 @@ def Θ
       (e  : Fin 1025)
       (H : BlockHeader)
       (blobVersionedHashes : List ByteArray)
-      (blocks : ProcessedBlocks)
+      (blockHashes : Array UInt256)
       (w  : Bool)
         :
       (AccountMap × UInt256 × Substate × Bool × ByteArray)
@@ -1054,7 +1054,7 @@ def Θ
           | ToExecute.Code code => code
       header    := H
       blobVersionedHashes := blobVersionedHashes
-      blocks := blocks
+      blockHashes := blockHashes
     }
 
   -- Equation (131)
@@ -1159,7 +1159,7 @@ def Υ
   (σ : AccountMap)
   (H_f : ℕ)
   (H : BlockHeader)
-  (blocks : ProcessedBlocks)
+  (blockHashes : Array UInt256)
   (T : Transaction)
   (S_T : AccountAddress)
   : Except EVM.Exception (AccountMap × Substate × Bool × UInt256)
@@ -1243,7 +1243,7 @@ def Υ
             none
             H
             T.blobVersionedHashes
-            blocks
+            blockHashes
             true
         with
           | (_, σ_P, g', A, z, _) => pure (σ_P, g', A, z)
@@ -1266,7 +1266,7 @@ def Υ
             0
             H
             T.blobVersionedHashes
-            blocks
+            blockHashes
             true
         with
           | (σ_P, g',  A, z, _) => pure (σ_P, g', A, z)

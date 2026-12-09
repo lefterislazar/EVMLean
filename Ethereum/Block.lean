@@ -7,8 +7,8 @@ import Ethereum.State.Withdrawal
 
 The block-level state transition (the Yellow Paper's `Π`): header validity,
 the system calls, the transactions, withdrawals and requests of a block, and
-block validity. `applyBlock` is the entry point: it applies an RLP-encoded
-block to the state and appends it to the chain history.
+block validity. `applyBlock` is the entry point: it adds a block to a
+`BlockChain`, and `applyBlockRLP` does so for an RLP-encoded block.
 -/
 
 namespace Ethereum
@@ -23,21 +23,22 @@ the call fails. An unchecked call to an account without code does nothing.
 -/
 def executeSystemCall
   (fork : Fork)
-  (s : State)
-  (header : BlockHeader)
+  (env : BlockEnv)
+  (σ : AccountMap)
   (contract : AccountAddress)
   (input : ByteArray)
   (checked : Bool)
-  : Except Exception (State × ByteArray)
+  : Except Exception (AccountMap × ByteArray)
 := do
-  let code := s.accountMap.get? contract |>.option .empty (·.code)
+  let header := env.header
+  let code := σ.get? contract |>.option .empty (·.code)
   if code.isEmpty then
     if checked then throw <| .BlockException .SYSTEM_CONTRACT_EMPTY
-    return (s, .empty)
+    return (σ, .empty)
   let (σ, _, _, success, output) :=
     Θ fork
-      s.accountMap
-      s.accountMap
+      σ
+      σ
       default
       SYSTEM_ADDRESS
       SYSTEM_ADDRESS
@@ -51,47 +52,48 @@ def executeSystemCall
       0
       header
       []
-      s.executionEnv.blocks
+      env.blockHashes
       true
   if checked ∧ ¬success then throw <| .BlockException .SYSTEM_CONTRACT_CALL_FAILED
-  pure ({ s with accountMap := σ }, output)
+  pure (σ, output)
 
 /-- EIP-7934 (Osaka): the maximum RLP size of a block. -/
 def MAX_RLP_BLOCK_SIZE : ℕ := 10485760 - 2097152
 
+/-- The parent, in `chain`, of the block with header `header`. -/
+def findParent (chain : BlockChain) (header : BlockHeader) : Except Exception ProcessedBlock := do
+  if header.parentHash = ⟨0⟩ then
+    throw <| .BlockException .UNKNOWN_PARENT_ZERO
+  let some parent := chain.find? header.parentHash
+    | throw <| .BlockException .UNKNOWN_PARENT
+  pure parent
+
 /--
-Header validity that does not depend on executing the block, checked before
-its transactions: transaction validity uses the header's `baseFeePerGas`,
-`gasLimit` and `excessBlobGas`. Returns the parent block.
+The validity of `header` against `parent`, the header of its parent, that does
+not depend on executing the block, checked before its transactions:
+transaction validity uses the header's `baseFeePerGas`, `gasLimit` and
+`excessBlobGas`.
 -/
 def validateHeader
   (fork : Fork)
-  (blocks : ProcessedBlocks)
+  (parent : BlockHeader)
   (header : BlockHeader)
-  : Except Exception ProcessedBlock
+  : Except Exception Unit
 := do
-  if header.parentHash = ⟨0⟩ then
-    throw <| .BlockException .UNKNOWN_PARENT_ZERO
-
-  let (some parent : Option ProcessedBlock) :=
-    -- Usually the parent is the last processed block
-    blocks.findRev? λ b ↦ b.hash = header.parentHash
-    | throw <| .BlockException .UNKNOWN_PARENT
-
-  let P_Hₗ := parent.blockHeader.gasLimit
+  let P_Hₗ := parent.gasLimit
 
   let ρ := 2; let τ := P_Hₗ / ρ; let ε := 8
   let νStar :=
-    if parent.blockHeader.gasUsed < τ then
-      (parent.blockHeader.baseFeePerGas * (τ - parent.blockHeader.gasUsed)) / τ
+    if parent.gasUsed < τ then
+      (parent.baseFeePerGas * (τ - parent.gasUsed)) / τ
     else
-      (parent.blockHeader.baseFeePerGas * (parent.blockHeader.gasUsed - τ)) / τ
+      (parent.baseFeePerGas * (parent.gasUsed - τ)) / τ
   let ν :=
-    if parent.blockHeader.gasUsed < τ then νStar / ε else max (νStar / ε) 1
+    if parent.gasUsed < τ then νStar / ε else max (νStar / ε) 1
   let expectedBaseFeePerGas :=
-    if parent.blockHeader.gasUsed = τ then parent.blockHeader.baseFeePerGas else
-    if parent.blockHeader.gasUsed < τ then parent.blockHeader.baseFeePerGas - ν else
-      parent.blockHeader.baseFeePerGas + ν
+    if parent.gasUsed = τ then parent.baseFeePerGas else
+    if parent.gasUsed < τ then parent.baseFeePerGas - ν else
+      parent.baseFeePerGas + ν
   if
     header.gasLimit < 5000
       ∨ header.gasLimit ≥ P_Hₗ + P_Hₗ / 1024
@@ -100,7 +102,7 @@ def validateHeader
     throw <| .BlockException .INVALID_GASLIMIT
   if header.baseFeePerGas ≠ expectedBaseFeePerGas then
     throw <| .BlockException .INVALID_BASEFEE_PER_GAS
-  if calcExcessBlobGas fork parent.blockHeader != header.excessBlobGas then
+  if calcExcessBlobGas fork parent != header.excessBlobGas then
     throw <| .BlockException .INCORRECT_EXCESS_BLOB_GAS
   -- EIP-7685: Prague headers, and only those, commit to the requests.
   if fork.spec.eip7685 != header.requestsHash.isSome then
@@ -116,19 +118,19 @@ def validateHeader
   -/
   if header.gasUsed > header.gasLimit then
     throw <| .BlockException .GAS_USED_OVERFLOW
-  pure parent
 
 /--
 Block validity after executing the block: the remaining header checks and
-the header's commitments to the resulting state, logs, transactions,
-withdrawals, receipts and, from Prague, the `requests` of the block.
+the header's commitments to the resulting state `σ`, and to the logs,
+transactions, withdrawals, receipts and, from Prague, requests of the block,
+which its execution accumulates in `output`.
 -/
 def validateBlock
   (fork : Fork)
-  (state : State)
   (parentHeader : BlockHeader)
   (block : DeserializedBlock)
-  (requests : List (UInt8 × ByteArray))
+  (σ : AccountMap)
+  (output : BlockOutput)
   : Except Exception Unit
 := do
 
@@ -139,7 +141,7 @@ def validateBlock
       throw <| .TransactionException .TYPE_3_TX_MAX_BLOB_GAS_ALLOWANCE_EXCEEDED
     pure blobSum
 
-  if state.totalGasUsedInBlock ≠ block.blockHeader.gasUsed then
+  if output.gasUsed ≠ block.blockHeader.gasUsed then
     throw <| .BlockException .INVALID_GAS_USED
   if block.blockHeader.timestamp ≤ parentHeader.timestamp then
     throw <| .BlockException .INVALID_BLOCK_TIMESTAMP_OLDER_THAN_PARENT
@@ -157,6 +159,10 @@ def validateBlock
       != block.blockHeader.ommersHash.toNat
   then
     throw <| .BlockException .IMPORT_IMPOSSIBLE_UNCLES_OVER_PARIS
+  -- The body has no ommers either: a header can commit to none and the
+  -- body still list some.
+  if ¬block.ommers.isEmpty then
+    throw <| .BlockException .IMPORT_IMPOSSIBLE_UNCLES_OVER_PARIS
 
   if blobGasUsed != block.blockHeader.blobGasUsed.toNat then
       throw <| .BlockException .INCORRECT_BLOB_GAS_USED
@@ -168,14 +174,14 @@ def validateBlock
     throw <| .BlockException .INVALID_WITHDRAWALS_ROOT
 
   let computedStateHash : UInt256 :=
-    stateTrieRoot state.accountMap.toPersistentAccountMap
+    stateTrieRoot σ.toPersistentAccountMap
     |>.option 0 fromByteArrayBigEndian
     |> .ofNat
   if block.blockHeader.stateRoot ≠ computedStateHash then
     throw <| .BlockException .INVALID_STATE_ROOT
 
   let expectedBloom := block.blockHeader.logsBloom
-  let actualBloom := bloomFilter state.substate.joinLogs
+  let actualBloom := bloomFilter output.logs.join
   if expectedBloom ≠ actualBloom then
     throw <| .BlockException .INVALID_LOG_BLOOM
   if block.transactions.trieRoot ≠ block.blockHeader.transRoot then
@@ -183,92 +189,102 @@ def validateBlock
 
   let receiptsRoot :=
     TransactionReceipt.computeTrieRoot <|
-      state.transactionReceipts.map TransactionReceipt.toTrieValue
+      output.receipts.map TransactionReceipt.toTrieValue
   if receiptsRoot ≠ some block.blockHeader.receiptRoot then
     throw <| .BlockException .INVALID_RECEIPTS_ROOT
 
   -- EIP-7685 (Prague)
   if fork.spec.eip7685 then
     let requestsHash ←
-      (computeRequestsHash requests).mapError λ _ ↦ .BlockException .INVALID_REQUESTS
+      (computeRequestsHash output.requests).mapError λ _ ↦ .BlockException .INVALID_REQUESTS
     if block.blockHeader.requestsHash ≠ some requestsHash then
       throw <| .BlockException .INVALID_REQUESTS
 
   pure ()
 
 /--
-The state effects of a block's body on `s₀`, the state after its parent:
-the EIP-4788 and EIP-2935 system calls, the transactions, the withdrawals
+The effects of a block's body on `σ`, the state after its parent: the
+EIP-4788 and EIP-2935 system calls, the `transactions`, the `withdrawals`
 and, from Prague, the system calls that collect the EIP-7685 requests.
-Returns the state and the requests, by type, which `validateBlock` checks
-against the header.
+Returns the state after the block and the `BlockOutput` that `validateBlock`
+checks against the header.
 -/
 def applyBody
   (fork : Fork)
-  (s₀ : State)
-  (block : DeserializedBlock)
-  : Except Exception (State × List (UInt8 × ByteArray))
+  (env : BlockEnv)
+  (σ : AccountMap)
+  (transactions : Array Transaction)
+  (withdrawals : Array Withdrawal)
+  : Except Exception (AccountMap × BlockOutput)
 := do
-  let header := block.blockHeader
-  -- Receipts and logs are per block.
-  let s₀ := { s₀ with totalGasUsedInBlock := 0, transactionReceipts := .empty, substate := default }
+  let header := env.header
   -- EIP-4788 beacon block root
-  let (s, _) ←
-    executeSystemCall fork s₀ header BEACON_ROOTS_ADDRESS header.parentBeaconBlockRoot false
+  let (σ, _) ←
+    executeSystemCall fork env σ BEACON_ROOTS_ADDRESS header.parentBeaconBlockRoot false
   -- EIP-2935 (Prague): parent block hash
-  let (s, _) ←
+  let (σ, _) ←
     if fork.spec.eip2935 then
-      executeSystemCall fork s header HISTORY_STORAGE_ADDRESS header.parentHash.toByteArray false
-    else pure (s, .empty)
+      executeSystemCall fork env σ HISTORY_STORAGE_ADDRESS header.parentHash.toByteArray false
+    else pure (σ, .empty)
 
   -- Transactions execution
-  let (s, _) ←
-    block.transactions.array.foldlM
-      (λ (s', blobGasUsed) trans ↦ do
-        pure
-          ( ← applyTransaction fork chainId header blobGasUsed trans s'
-          , blobGasUsed + getTotalBlobGas trans
-          )
-      )
-      (s, 0)
+  let (σ, output) ←
+    transactions.foldlM
+      (λ (σ, output) T ↦ applyTransaction fork chainId env σ output T)
+      (σ, {})
 
   -- Withdrawals execution
-  let σ := applyWithdrawals s.accountMap block.withdrawals.array
-  let s := { s with accountMap := σ }
+  let σ := applyWithdrawals σ withdrawals
 
   -- EIP-7685 (Prague): requests
   if fork.spec.eip7685 then
     let deposits ←
-      (depositRequests s.substate.logSeries).mapError λ _ ↦
+      (depositRequests output.logs).mapError λ _ ↦
         .BlockException .INVALID_DEPOSIT_EVENT_LAYOUT
-    let (s, withdrawalRequests) ←
-      executeSystemCall fork s header WITHDRAWAL_REQUEST_ADDRESS .empty true
-    let (s, consolidationRequests) ←
-      executeSystemCall fork s header CONSOLIDATION_REQUEST_ADDRESS .empty true
-    pure (s, [(0, deposits), (1, withdrawalRequests), (2, consolidationRequests)])
+    let (σ, withdrawalRequests) ←
+      executeSystemCall fork env σ WITHDRAWAL_REQUEST_ADDRESS .empty true
+    let (σ, consolidationRequests) ←
+      executeSystemCall fork env σ CONSOLIDATION_REQUEST_ADDRESS .empty true
+    pure
+      ( σ
+      , { output with
+            requests := [(0, deposits), (1, withdrawalRequests), (2, consolidationRequests)]
+        }
+      )
   else
-    pure (s, [])
+    pure (σ, output)
 
 /--
-Applies the RLP-encoded block `rlp` to `s`, whose `executionEnv.blocks` is the
-chain history the block extends. The block's fork follows from `config` and
-its timestamp. The block executes on the state after its parent, and the
-result is the state after the block, with the block appended to the history.
+Adds `block` to `chain`. The block's fork follows from `config` and its
+timestamp. The block executes on the state after its parent, which may be any
+block of `chain`.
 -/
-def applyBlock (config : ChainConfig) (s : State) (rlp : ByteArray) : Except Exception State := do
-  let (hash, blockHeader, transactions, withdrawals) ← deserializeBlock rlp
-  let block : DeserializedBlock := ⟨hash, blockHeader, transactions, withdrawals⟩
-  let fork := config.activeFork blockHeader.timestamp
-  if fork.spec.eip7934 ∧ rlp.size > MAX_RLP_BLOCK_SIZE then
+def applyBlock
+  (config : ChainConfig)
+  (chain : BlockChain)
+  (block : DeserializedBlock)
+  : Except Exception BlockChain
+:= do
+  let header := block.blockHeader
+  let fork := config.activeFork header.timestamp
+  if fork.spec.eip7934 ∧ block.size > MAX_RLP_BLOCK_SIZE then
     throw <| .BlockException .RLP_BLOCK_LIMIT_EXCEEDED
-  let parent ← validateHeader fork s.executionEnv.blocks blockHeader
-  let (s, requests) ← applyBody fork { s with accountMap := parent.σ } block
-  validateBlock fork s parent.blockHeader block requests
-  pure
-    { s with
-        executionEnv.blocks :=
-          s.executionEnv.blocks.push ⟨hash, blockHeader, s.accountMap⟩
-    }
+  let parent ← findParent chain header
+  validateHeader fork parent.blockHeader header
+  let env : BlockEnv := ⟨header, parent.recentHashes⟩
+  let (σ, output) ←
+    applyBody fork env parent.σ block.transactions.array block.withdrawals.array
+  validateBlock fork parent.blockHeader block σ output
+  pure <| chain.push parent block.hash header σ
+
+/-- Adds the RLP-encoded block `rlp` to `chain` (`applyBlock`). -/
+def applyBlockRLP
+  (config : ChainConfig)
+  (chain : BlockChain)
+  (rlp : ByteArray)
+  : Except Exception BlockChain
+:= do
+  applyBlock config chain (← deserializeBlock rlp)
 
 end EVM
 
