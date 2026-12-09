@@ -97,9 +97,9 @@ def processBlocks
 := do
   let genesis ← deserializeBlock genesisRLP |>.mapError .unexpectedException
   let preStateRoot : UInt256 := .ofNat <| (stateTrieRoot pre).option 0 fromByteArrayBigEndian
-  if preStateRoot ≠ genesis.blockHeader.stateRoot then
-    throw <| .genesisStateRootMismatch genesis.blockHeader.stateRoot preStateRoot
-  let chain₀ := BlockChain.genesis genesis.hash genesis.blockHeader (accountMapOf pre)
+  if preStateRoot ≠ genesis.header.stateRoot then
+    throw <| .genesisStateRootMismatch genesis.header.stateRoot preStateRoot
+  let chain₀ := BlockChain.genesis genesis.hash genesis.header (accountMapOf pre)
   blocks.foldlM (init := chain₀) fun chain block =>
     let expected := block.expectException
     match EVM.applyBlockRLP config chain block.rlp with

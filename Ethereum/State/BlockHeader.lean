@@ -81,14 +81,34 @@ def prettyDifference (h₁ h₂ : BlockHeader) : String := Id.run do
   result
 
 -- See https://eips.ethereum.org/EIPS/eip-4844#gas-accounting
-partial def fakeExponential0 (i output factor numerator denominator : ℕ) : (numeratorAccum : ℕ) → ℕ
-  | 0 =>
+/-
+The accumulator can grow while `denominator * i ≤ numerator`, but `i` grows
+with it; after that, the accumulator decreases until it reaches `0`.
+-/
+def fakeExponential0 (i output factor numerator denominator numeratorAccum : ℕ) : ℕ :=
+  if numeratorAccum = 0 then
     output / denominator
-  | numeratorAccum =>
+  else
     let output := output + numeratorAccum
-    let numeratorAccum := (numeratorAccum * numerator) / (denominator * i)
-    let i := i + 1
-    fakeExponential0 i output factor numerator denominator numeratorAccum
+    let numeratorAccum' := (numeratorAccum * numerator) / (denominator * i)
+    fakeExponential0 (i + 1) output factor numerator denominator numeratorAccum'
+termination_by (numerator + 1 - denominator * i, numeratorAccum)
+decreasing_by
+  have hmono : denominator * i ≤ denominator * (i + 1) := Nat.mul_le_mul_left _ (by omega)
+  by_cases hlt : numerator + 1 - denominator * (i + 1) < numerator + 1 - denominator * i
+  · exact Prod.Lex.left _ _ hlt
+  · have heq : numerator + 1 - denominator * (i + 1) = numerator + 1 - denominator * i := by
+      omega
+    rw [heq]
+    apply Prod.Lex.right
+    rcases Nat.eq_zero_or_pos denominator with hd | hd
+    · simp [hd]; omega
+    · have hstep : denominator * (i + 1) = denominator * i + denominator := Nat.mul_succ _ _
+      have hnum : numerator < denominator * i := by omega
+      apply Nat.div_lt_of_lt_mul
+      calc numeratorAccum * numerator < numeratorAccum * (denominator * i) :=
+            Nat.mul_lt_mul_of_pos_left hnum (by omega)
+        _ = denominator * i * numeratorAccum := Nat.mul_comm _ _
 
 def fakeExponential (factor numerator denominator : ℕ) : ℕ :=
   fakeExponential0 1 0 factor numerator denominator (factor * denominator)
@@ -125,5 +145,47 @@ def calcExcessBlobGas (fork : Fork) (parent : BlockHeader) : UInt64 :=
         parent.blobGasUsed.toNat * (schedule.maxBlobs - schedule.targetBlobs) / schedule.maxBlobs
   else
     .ofNat <| accumulated - schedule.targetBlobGas
+
+/--
+The header as RLP, in the field order of the execution specs, with the
+EIP-7685 `requestsHash` last when the header has one.
+-/
+def BlockHeader.to𝕋 (h : BlockHeader) : 𝕋 :=
+  .𝕃 <|
+    [ .𝔹 h.parentHash.toByteArray
+    , .𝔹 h.ommersHash.toByteArray
+    , .𝔹 h.beneficiary.toByteArray
+    , .𝔹 h.stateRoot.toByteArray
+    , .𝔹 h.transRoot
+    , .𝔹 h.receiptRoot
+    , .𝔹 h.logsBloom
+    , .𝔹 (BE h.difficulty)
+    , .𝔹 (BE h.number)
+    , .𝔹 (BE h.gasLimit)
+    , .𝔹 (BE h.gasUsed)
+    , .𝔹 (BE h.timestamp)
+    , .𝔹 h.extraData
+    , .𝔹 h.prevRandao.toByteArray
+    , .𝔹 nonce
+    , .𝔹 (BE h.baseFeePerGas)
+    , .𝔹 h.withdrawalsRoot
+    , .𝔹 (BE h.blobGasUsed.toNat)
+    , .𝔹 (BE h.excessBlobGas.toNat)
+    , .𝔹 h.parentBeaconBlockRoot
+    ] ++ h.requestsHash.toList.map .𝔹
+ where
+  -- The nonce is 8 bytes.
+  nonce : ByteArray :=
+    let b := BE h.nonce.toNat
+    ByteArray.zeroes (8 - b.size) ++ b
+
+/--
+The hash of the header, which identifies its block: the hash of its encoding,
+which `encodable` says exists. It does for any header whose byte arrays are
+shorter than 2⁶⁴ bytes, and for the header of every `Block`
+(`Block.header_encodable`).
+-/
+def BlockHeader.hash (h : BlockHeader) (encodable : (RLP h.to𝕋).isSome) : UInt256 :=
+  .ofNat (fromByteArrayBigEndian (KEC ((RLP h.to𝕋).get encodable)))
 
 end Ethereum
