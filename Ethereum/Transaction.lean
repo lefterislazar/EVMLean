@@ -22,101 +22,17 @@ the RLP structure whose hash the sender signs. A legacy transaction is either
 pre-EIP-155 (`w ∈ {27, 28}`) or commits to `chainId`.
 -/
 def signingPayload (chainId : ℕ) (T : Transaction) : Except Exception 𝕋 :=
-  let accessEntryRLP : AccountAddress × Array UInt256 → 𝕋
-    | ⟨a, s⟩ => .𝕃 [.𝔹 a.toByteArray, .𝕃 (s.map (.𝔹 ∘ UInt256.toByteArray)).toList]
-  let accessEntriesRLP (aEs : List (AccountAddress × Array UInt256)) : 𝕋 :=
-    .𝕃 (aEs.map accessEntryRLP)
   match T with
-    | /- 0 -/ .legacy t =>
+    | .legacy t =>
       if t.w.toNat ∈ [27, 28] then
-        .ok ∘ .𝕃 ∘ List.map .𝔹 <|
-          [ BE t.nonce.toNat -- Tₙ
-          , BE t.gasPrice.toNat -- Tₚ
-          , BE t.gasLimit.toNat -- T_g
-          , -- If Tₜ is ∅ it becomes the RLP empty byte sequence and thus the member of 𝔹₀
-            t.recipient.option .empty AccountAddress.toByteArray -- Tₜ
-          , BE t.value.toNat -- Tᵥ
-          , t.data
-          ]
+        .ok (.𝕃 T.unsignedFields)
       else
+        -- EIP-155: the chain id and two empty byte arrays in place of the signature
         if t.w = .ofNat (35 + chainId * 2) ∨ t.w = .ofNat (36 + chainId * 2) then
-          .ok ∘ .𝕃 ∘ List.map .𝔹 <|
-            [ BE t.nonce.toNat -- Tₙ
-            , BE t.gasPrice.toNat -- Tₚ
-            , BE t.gasLimit.toNat -- T_g
-            , -- If Tₜ is ∅ it becomes the RLP empty byte sequence and thus the member of 𝔹₀
-              t.recipient.option .empty AccountAddress.toByteArray -- Tₜ
-            , BE t.value.toNat -- Tᵥ
-            , t.data -- p
-            , BE chainId
-            , .empty
-            , .empty
-            ]
+          .ok (.𝕃 (T.unsignedFields ++ [.𝔹 (BE chainId), .𝔹 .empty, .𝔹 .empty]))
         else
           throw <| .TransactionException .IllFormedRLP
-
-    | /- 1 -/ .access t =>
-      .ok ∘ .𝕃 <|
-        [ .𝔹 (BE t.chainId.toNat) -- T_c
-        , .𝔹 (BE t.nonce.toNat) -- Tₙ
-        , .𝔹 (BE t.gasPrice.toNat) -- Tₚ
-        , .𝔹 (BE t.gasLimit.toNat) -- T_g
-        , -- If Tₜ is ∅ it becomes the RLP empty byte sequence and thus the member of 𝔹₀
-          .𝔹 (t.recipient.option .empty AccountAddress.toByteArray) -- Tₜ
-        , .𝔹 (BE t.value.toNat) -- T_v
-        , .𝔹 t.data  -- p
-        , accessEntriesRLP t.accessList -- T_A
-        ]
-    | /- 2 -/ .dynamic t =>
-      .ok ∘ .𝕃 <|
-        [ .𝔹 (BE t.chainId.toNat) -- T_c
-        , .𝔹 (BE t.nonce.toNat) -- Tₙ
-        , .𝔹 (BE t.maxPriorityFeePerGas.toNat) -- T_f
-        , .𝔹 (BE t.maxFeePerGas.toNat) -- Tₘ
-        , .𝔹 (BE t.gasLimit.toNat) -- T_g
-        , -- If Tₜ is ∅ it becomes the RLP empty byte sequence and thus the member of 𝔹₀
-          .𝔹 (t.recipient.option .empty AccountAddress.toByteArray) -- Tₜ
-        , .𝔹 (BE t.value.toNat) -- Tᵥ
-        , .𝔹 t.data -- p
-        , accessEntriesRLP t.accessList -- T_A
-        ]
-    | /- 3 -/ .blob t =>
-      .ok ∘ .𝕃 <|
-        [ .𝔹 (BE t.chainId.toNat) -- T_c
-        , .𝔹 (BE t.nonce.toNat) -- Tₙ
-        , .𝔹 (BE t.maxPriorityFeePerGas.toNat) -- T_f
-        , .𝔹 (BE t.maxFeePerGas.toNat) -- Tₘ
-        , .𝔹 (BE t.gasLimit.toNat) -- T_g
-        , -- If Tₜ is ∅ it becomes the RLP empty byte sequence and thus the member of 𝔹₀
-          .𝔹 (t.recipient.option .empty AccountAddress.toByteArray) -- Tₜ
-        , .𝔹 (BE t.value.toNat) -- Tᵥ
-        , .𝔹 t.data -- p
-        , accessEntriesRLP t.accessList -- T_A
-        , .𝔹 (BE t.maxFeePerBlobGas.toNat)
-        , .𝕃 (t.blobVersionedHashes.map .𝔹)
-        ]
-    | /- 4 -/ .setCode t =>
-      let authorizationRLP (a : Authorization) : 𝕋 :=
-        .𝕃
-          [ .𝔹 (BE a.chainId.toNat)
-          , .𝔹 a.address.toByteArray
-          , .𝔹 (BE a.nonce.toNat)
-          , .𝔹 (BE a.yParity.toNat)
-          , .𝔹 a.r
-          , .𝔹 a.s
-          ]
-      .ok ∘ .𝕃 <|
-        [ .𝔹 (BE t.chainId.toNat) -- T_c
-        , .𝔹 (BE t.nonce.toNat) -- Tₙ
-        , .𝔹 (BE t.maxPriorityFeePerGas.toNat) -- T_f
-        , .𝔹 (BE t.maxFeePerGas.toNat) -- Tₘ
-        , .𝔹 (BE t.gasLimit.toNat) -- T_g
-        , .𝔹 (t.recipient.option .empty AccountAddress.toByteArray) -- Tₜ
-        , .𝔹 (BE t.value.toNat) -- Tᵥ
-        , .𝔹 t.data -- p
-        , accessEntriesRLP t.accessList -- T_A
-        , .𝕃 (t.authorizationList.map authorizationRLP)
-        ]
+    | _ => .ok (.𝕃 T.unsignedFields)
 
 /--
 The sender `S(T)` of a transaction (Yellow Paper, Appendix F): checks the

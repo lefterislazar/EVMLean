@@ -1,4 +1,5 @@
 import CryptoTests.Keccak256
+import CryptoTests.RLP
 import CryptoTests.Vectors
 import Ethereum.Crypto.BLAKE2F
 import Ethereum.Crypto.BLS12_381
@@ -8,6 +9,7 @@ import Ethereum.Crypto.RIPEMD160
 import Ethereum.Crypto.Secp256k1
 import Ethereum.Crypto.SHA256
 import Ethereum.State.TrieRoot
+import Ethereum.RLPDecode
 
 /-!
 # Tests of the cryptographic primitives

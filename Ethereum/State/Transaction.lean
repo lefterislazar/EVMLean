@@ -160,6 +160,120 @@ def Transaction.authorizationList : Transaction → List Authorization
   | .setCode t => t.authorizationList
   | _ => []
 
+/-! ### Encoding -/
+
+/-- An entry of an access list (EIP-2930) as RLP: `[address, [storageKey, …]]`. -/
+def accessEntryTo𝕋 : AccountAddress × Array UInt256 → 𝕋
+  | (a, keys) => .𝕃 [.𝔹 a.toByteArray, .𝕃 (keys.toList.map (.𝔹 ∘ UInt256.toByteArray))]
+
+/-- An access list (EIP-2930) as RLP. -/
+def accessListTo𝕋 (accessList : List (AccountAddress × Array UInt256)) : 𝕋 :=
+  .𝕃 (accessList.map accessEntryTo𝕋)
+
+/-- An authorization (EIP-7702) as RLP. -/
+def Authorization.to𝕋 (a : Authorization) : 𝕋 :=
+  .𝕃
+    [ .𝔹 (BE a.chainId.toNat)
+    , .𝔹 a.address.toByteArray
+    , .𝔹 (BE a.nonce.toNat)
+    , .𝔹 (BE a.yParity.toNat)
+    , .𝔹 a.r
+    , .𝔹 a.s
+    ]
+
+/--
+The fields of `T` that its sender signs, in their RLP order: all of them but
+the signature (`w`, `r`, `s` for a legacy transaction and `yParity`, `r`, `s`
+for the others).
+-/
+def Transaction.unsignedFields (T : Transaction) : List 𝕋 :=
+  let recipient (t : Transaction.Base) : 𝕋 :=
+    -- A contract creation has the empty byte array as recipient.
+    .𝔹 (t.recipient.option .empty AccountAddress.toByteArray)
+  match T with
+    | .legacy t =>
+      [ .𝔹 (BE t.nonce.toNat)
+      , .𝔹 (BE t.gasPrice.toNat)
+      , .𝔹 (BE t.gasLimit.toNat)
+      , recipient t.toBase
+      , .𝔹 (BE t.value.toNat)
+      , .𝔹 t.data
+      ]
+    | .access t =>
+      [ .𝔹 (BE t.chainId.toNat)
+      , .𝔹 (BE t.nonce.toNat)
+      , .𝔹 (BE t.gasPrice.toNat)
+      , .𝔹 (BE t.gasLimit.toNat)
+      , recipient t.toBase
+      , .𝔹 (BE t.value.toNat)
+      , .𝔹 t.data
+      , accessListTo𝕋 t.accessList
+      ]
+    | .dynamic t =>
+      [ .𝔹 (BE t.chainId.toNat)
+      , .𝔹 (BE t.nonce.toNat)
+      , .𝔹 (BE t.maxPriorityFeePerGas.toNat)
+      , .𝔹 (BE t.maxFeePerGas.toNat)
+      , .𝔹 (BE t.gasLimit.toNat)
+      , recipient t.toBase
+      , .𝔹 (BE t.value.toNat)
+      , .𝔹 t.data
+      , accessListTo𝕋 t.accessList
+      ]
+    | .blob t =>
+      [ .𝔹 (BE t.chainId.toNat)
+      , .𝔹 (BE t.nonce.toNat)
+      , .𝔹 (BE t.maxPriorityFeePerGas.toNat)
+      , .𝔹 (BE t.maxFeePerGas.toNat)
+      , .𝔹 (BE t.gasLimit.toNat)
+      , recipient t.toBase
+      , .𝔹 (BE t.value.toNat)
+      , .𝔹 t.data
+      , accessListTo𝕋 t.accessList
+      , .𝔹 (BE t.maxFeePerBlobGas.toNat)
+      , .𝕃 (t.blobVersionedHashes.map .𝔹)
+      ]
+    | .setCode t =>
+      [ .𝔹 (BE t.chainId.toNat)
+      , .𝔹 (BE t.nonce.toNat)
+      , .𝔹 (BE t.maxPriorityFeePerGas.toNat)
+      , .𝔹 (BE t.maxFeePerGas.toNat)
+      , .𝔹 (BE t.gasLimit.toNat)
+      , recipient t.toBase
+      , .𝔹 (BE t.value.toNat)
+      , .𝔹 t.data
+      , accessListTo𝕋 t.accessList
+      , .𝕃 (t.authorizationList.map Authorization.to𝕋)
+      ]
+
+/-- The signature fields of `T`, which follow `unsignedFields`. -/
+def Transaction.signatureFields : Transaction → List 𝕋
+  | .legacy t => [.𝔹 (BE t.w.toNat), .𝔹 t.r, .𝔹 t.s]
+  | .access t => [.𝔹 (BE t.yParity.toNat), .𝔹 t.r, .𝔹 t.s]
+  | .dynamic t => [.𝔹 (BE t.yParity.toNat), .𝔹 t.r, .𝔹 t.s]
+  | .blob t => [.𝔹 (BE t.yParity.toNat), .𝔹 t.r, .𝔹 t.s]
+  | .setCode t => [.𝔹 (BE t.yParity.toNat), .𝔹 t.r, .𝔹 t.s]
+
+/--
+The encoding of `T`, in the transactions trie and, for a typed transaction,
+in a block: the RLP of its fields, after its type for a typed transaction
+(EIP-2718).
+-/
+def Transaction.encode (T : Transaction) : Option ByteArray := do
+  let fields ← RLP (.𝕃 (T.unsignedFields ++ T.signatureFields))
+  match T with
+    | .legacy _ => pure fields
+    | _ => pure (⟨#[T.type]⟩ ++ fields)
+
+/--
+`T` as an item of a block's transaction list: the list of its fields for a
+legacy transaction, and the byte array of its encoding for a typed one.
+-/
+def Transaction.to𝕋 (T : Transaction) : Option 𝕋 :=
+  match T with
+    | .legacy _ => pure (.𝕃 (T.unsignedFields ++ T.signatureFields))
+    | _ => .𝔹 <$> T.encode
+
 def Transaction.toTriePair (t : ℕ × ByteArray) : Option (ByteArray × ByteArray) := do
   let rlpᵢ ← RLP (.𝔹 (BE t.1))
   pure (rlpᵢ, t.2)
