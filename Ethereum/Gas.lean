@@ -96,7 +96,7 @@ with the definition of `C_<>` functions that are described inline along with the
 It would be worth restructing everything to obtain cleaner separation of concerns.
 -/
 def Csstore (s : State) : ℕ :=
-  let { machineState.stack := μₛ, accountMap := σ, σ₀ := σ₀, executionEnv.codeOwner := Iₐ, .. } := s
+  let { machineState.stack := μₛ, accountMap := σ, executionEnv.codeOwner := Iₐ, executionEnv.tx.σ₀ := σ₀, .. } := s
   let { storage := σ_Iₐ, .. } := σ.get! Iₐ
   let storeAddr := μₛ[0]!
   let v₀ :=

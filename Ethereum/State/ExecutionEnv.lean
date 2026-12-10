@@ -1,6 +1,7 @@
 import Ethereum.Wheels
 import Ethereum.UInt256
 import Ethereum.State.BlockHeader
+import Ethereum.Maps.AccountMap
 
 namespace Ethereum
 
@@ -44,12 +45,14 @@ def BlockEnv.blobGasPrice (fork : Fork) (env : BlockEnv) : ℕ :=
 
 /--
 What the executions in a transaction depend on, besides the block: its
-sender `Iₒ`, its effective gas price `Iₚ` and the versioned hashes of its
-blobs (EIP-4844).
+sender `Iₒ`, its effective gas price `Iₚ`, the versioned hashes of its blobs
+(EIP-4844) and the state `σ₀` at its start, whose storage `SSTORE` compares
+the current storage with.
 -/
 structure TransactionEnv where
   origin              : AccountAddress
   gasPrice            : ℕ
+  σ₀                  : AccountMap
   blobVersionedHashes : List ByteArray
   deriving Inhabited
 
@@ -63,7 +66,7 @@ The execution environment `I`. Section 9.3.
 - `depth`     `Iₑ`
 - `perm`      `I_w`
 - `block`     the environment of the block, with `I_H`
-- `tx`        the environment of the transaction, with `Iₒ` and `Iₚ`
+- `tx`        the environment of the transaction, with `Iₒ`, `Iₚ` and `σ₀`
 -/
 structure ExecutionEnv where
   codeOwner : AccountAddress

@@ -193,7 +193,6 @@ def call
         if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
             Θ
               (σ  := σ)                                     -- σ in  Θ(σ, ..)
-              (σ₀ := evmState.σ₀)
               (A  := A')                                    -- A* in Θ(.., A*, ..)
               (s  := source)
               (r  := recipient)                             -- t in Θ(.., t, ..)
@@ -262,7 +261,6 @@ def create
       let Λ :=
         Lambda
           σStar
-          evmState.σ₀
           evmState.substate
           Iₐ
           (.ofNat <| L evmState.machineState.gasAvailable.toNat)
@@ -501,7 +499,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
           | some ⟨ s , _ ⟩ => .ok <| evmStateCharged.replaceStackAndIncrPC s
           | _ => .error .StackUnderflow
 
-      | .MLOAD => 
+      | .MLOAD =>
         match evmStateCharged.machineState.stack.pop with
           | some ⟨ s , μ₀ ⟩ => Id.run do
             let (v, mState') := evmStateCharged.machineState.mload μ₀
@@ -628,7 +626,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
               let newPc := if μ₁ != ⟨0⟩ then μ₀ else evmStateCharged.machineState.pc + ⟨1⟩
               .ok <| {evmStateCharged with machineState.pc := newPc, machineState.stack := stack}
             | _ => .error .StackUnderflow
-      | .PC => 
+      | .PC =>
           .ok <| evmStateCharged.replaceStackAndIncrPC (evmStateCharged.machineState.stack.push evmStateCharged.machineState.pc)
       | .JUMPDEST => .ok <| evmStateCharged.incrPC
       | .DUP1 => dup 1 evmStateCharged
@@ -794,7 +792,6 @@ def X (fuel : ℕ) (validJumps : Array UInt256) (evmState : State)
 -/
 def Ξ -- Type `Ξ` using `\GX` or `\Xi`
   (σ : AccountMap)
-  (σ₀ : AccountMap)
   (g : UInt256)
   (A : Substate)
   (I : ExecutionEnv)
@@ -807,7 +804,6 @@ def Ξ -- Type `Ξ` using `\GX` or `\Xi`
       let freshEvmState : State :=
         { defState with
             accountMap := σ
-            σ₀ := σ₀
             executionEnv := I
             substate := A
             machineState.gasAvailable := .ofUInt256 g
@@ -826,7 +822,6 @@ def Ξ -- Type `Ξ` using `\GX` or `\Xi`
 
 def Lambda
   (σ : AccountMap)
-  (σ₀ : AccountMap)
   (A : Substate)
   (s : AccountAddress)   -- sender
   (g : UInt256)          -- available gas
@@ -903,7 +898,7 @@ def Lambda
     , block     := blockEnv
     , tx        := txEnv
     }
-  match Ξ σStar σ₀ g AStar exEnv with
+  match Ξ σStar g AStar exEnv with
     | .error _ =>
       -- if e == .OutOfFuel then throw .OutOfFuel
       (a, σ, ⟨0⟩, {AStar with createdAccounts := A.createdAccounts}, false, .empty)
@@ -986,7 +981,6 @@ NB - This is implemented using the 'boolean' fragment with ==, <=, ||, etc.
 -/
 def Θ
       (σ  : AccountMap)
-      (σ₀  : AccountMap)
       (A  : Substate)
       (s  : AccountAddress)
       (r  : AccountAddress)
@@ -1045,7 +1039,7 @@ def Θ
       | ToExecute.Precompiled p =>
         Ξ_PRECOMPILE fork p σ₁ g A I
       | ToExecute.Code _ =>
-        match Ξ σ₁ σ₀ g A I with
+        match Ξ σ₁ g A I with
           | .error _ =>
             -- Cannot techically happen
             -- if e == .OutOfFuel then throw .OutOfFuel
@@ -1205,14 +1199,13 @@ def Υ
         accessedStorageKeys := Batteries.RBSet.ofList AStar_K Substate.storageKeysCmp
         refundBalance := .ofNat authRefund }
   let txEnv : TransactionEnv :=
-    { origin := S_T, gasPrice := p.toNat, blobVersionedHashes := T.blobVersionedHashes }
+    { origin := S_T, gasPrice := p.toNat, σ₀, blobVersionedHashes := T.blobVersionedHashes }
   let (/- provisional state -/ σ_P, g', A, z) ← -- (76)
     match T.base.recipient with
       | none => do
         match
           Lambda
             fork
-            σ₀
             σ₀
             AStar
             S_T
@@ -1230,7 +1223,6 @@ def Υ
         -- Proposition (71) suggests the recipient can be inexistent
         match
           Θ fork
-            σ₀
             σ₀
             AStar
             S_T

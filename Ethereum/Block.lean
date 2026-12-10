@@ -38,7 +38,6 @@ def executeSystemCall
   let (σ, _, _, success, output) :=
     Θ fork
       σ
-      σ
       default
       SYSTEM_ADDRESS
       contract
@@ -49,7 +48,7 @@ def executeSystemCall
       input
       0
       env
-      { origin := SYSTEM_ADDRESS, gasPrice := env.baseFeePerGas, blobVersionedHashes := [] }
+      { origin := SYSTEM_ADDRESS, gasPrice := env.baseFeePerGas, σ₀ := σ, blobVersionedHashes := [] }
       true
   if checked ∧ ¬success then throw <| .BlockException .SYSTEM_CONTRACT_CALL_FAILED
   pure (σ, output)
