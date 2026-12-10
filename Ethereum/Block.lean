@@ -159,6 +159,10 @@ def validateBlock
       != block.blockHeader.ommersHash.toNat
   then
     throw <| .BlockException .IMPORT_IMPOSSIBLE_UNCLES_OVER_PARIS
+  -- The body has no ommers either: a header can commit to none and the
+  -- body still list some.
+  if ¬block.ommers.isEmpty then
+    throw <| .BlockException .IMPORT_IMPOSSIBLE_UNCLES_OVER_PARIS
 
   if blobGasUsed != block.blockHeader.blobGasUsed.toNat then
       throw <| .BlockException .INCORRECT_BLOB_GAS_USED

@@ -26,6 +26,7 @@ structure DeserializedBlock where
   hash         : UInt256
   blockHeader  : BlockHeader
   transactions : Transactions
+  ommers       : Array BlockHeader
   withdrawals  : Withdrawals
   size         : ℕ
 deriving BEq, Inhabited, Repr
@@ -101,39 +102,63 @@ structure BlockOutput where
   requests    : List (UInt8 × ByteArray) := []
 deriving Inhabited
 
-def validateUInt256
-  (b : ByteArray)
-  (e : EVM.Exception)
-  : Except EVM.Exception UInt256
-:= do
-  let b := fromByteArrayBigEndian b
-  if b ≥ UInt256.size then throw e
-  pure (.ofNat b)
+/-!
+## Decoding blocks
 
-def validateUInt64
-  (b : ByteArray)
-  (e : EVM.Exception)
-  : Except EVM.Exception UInt64
-:= do
-  let b := fromByteArrayBigEndian b
-  if b ≥ UInt64.size then throw e
-  pure (.ofNat b)
+`deserializeBlock` accepts only well-formed blocks: canonical RLP (see
+`oneStepRLP`) of the shape of a block, whose fields have the types of the
+execution specs. A scalar has no leading zeros (zero is the empty byte array)
+and fits its type, and a hash, address, bloom or nonce has its exact size.
+-/
+
+/-- The scalar `b`: an integer without leading zeros, below `bound`. Throws `e` otherwise. -/
+def validateScalar (b : ByteArray) (bound : ℕ) (e : EVM.Exception) : Except EVM.Exception ℕ := do
+  if b[0]? = some 0 then throw e
+  let n := fromByteArrayBigEndian b
+  if n ≥ bound then throw e
+  pure n
+
+/-- The scalar `b`, of any size, without leading zeros. Throws `e` otherwise. -/
+def validateNat (b : ByteArray) (e : EVM.Exception) : Except EVM.Exception ℕ := do
+  if b[0]? = some 0 then throw e
+  pure (fromByteArrayBigEndian b)
+
+def validateUInt256 (b : ByteArray) (e : EVM.Exception) : Except EVM.Exception UInt256 :=
+  UInt256.ofNat <$> validateScalar b UInt256.size e
+
+def validateUInt64 (b : ByteArray) (e : EVM.Exception) : Except EVM.Exception UInt64 :=
+  UInt64.ofNat <$> validateScalar b UInt64.size e
+
+/-- The byte array `b` of exactly `size` bytes. Throws `e` otherwise. -/
+def validateBytes (b : ByteArray) (size : ℕ) (e : EVM.Exception) : Except EVM.Exception ByteArray :=
+  if b.size = size then pure b else throw e
+
+/-- The 32-byte hash `b`. -/
+def validateHash (b : ByteArray) (e : EVM.Exception) : Except EVM.Exception UInt256 := do
+  pure <| .ofNat <| fromByteArrayBigEndian (← validateBytes b 32 e)
 
 def validateAccountAddress
   (a : ByteArray)
   (e : EVM.Exception)
   : Except EVM.Exception AccountAddress
 := do
-  if a.size ≠ 20 then throw e
-  pure (.ofNat (fromByteArrayBigEndian a))
+  pure <| .ofNat <| fromByteArrayBigEndian (← validateBytes a 20 e)
+
+/-- The recipient `t` of a transaction: an address, or empty for a contract creation. -/
+def validateRecipient
+  (t : ByteArray)
+  (e : EVM.Exception)
+  : Except EVM.Exception (Option AccountAddress)
+:=
+  if t.isEmpty then pure none else some <$> validateAccountAddress t e
 
 def deserializeBlock
   (rlp : ByteArray)
   : Except EVM.Exception DeserializedBlock
 := do
-  let (hash, header, transactionTrieRoot, ts, withdrawalTrieRoot, ws) ←
-    Option.toExceptWith (.BlockException .RLP_STRUCTURES_ENCODING) do
-      let .inr [headerRLP, transactionsRLP, _, withdrawalsRLP] ← oneStepRLP rlp | none
+  let (hash, header, transactionTrieRoot, ts, os, withdrawalTrieRoot, ws) ←
+    Option.toExceptWith malformed do
+      let .inr [headerRLP, transactionsRLP, ommersRLP, withdrawalsRLP] ← oneStepRLP rlp | none
       let hash : UInt256 := .ofNat <| fromByteArrayBigEndian <| KEC headerRLP
       let header ← deserializeRLP headerRLP
       let (.inr transactions) ← oneStepRLP transactionsRLP | none
@@ -144,21 +169,24 @@ def deserializeBlock
       let transactionTrieRoot ←
         Transaction.computeTrieRoot (← transactions.toArray.mapM getTrieSnd)
       let ts ← transactions.mapM deserializeRLP
+      let (.inr ommers) ← oneStepRLP ommersRLP | none
+      let os ← ommers.mapM deserializeRLP
       let (.inr withdrawals) ← oneStepRLP withdrawalsRLP | none
       let withdrawalTrieRoot ← Withdrawal.computeTrieRoot withdrawals.toArray
       let ws ← withdrawals.mapM deserializeRLP
-      pure (hash, header, transactionTrieRoot, ts, withdrawalTrieRoot, ws)
-  let header ← parseHeader header
-  let transactions ← parseTransactions (.𝕃 ts)
-  let withdrawals ← parseWithdrawals (.𝕃 ws)
+      pure (hash, header, transactionTrieRoot, ts, os, withdrawalTrieRoot, ws)
   pure
     { hash
-      blockHeader := header
-      transactions := ⟨transactionTrieRoot, Array.mk transactions⟩
-      withdrawals := ⟨withdrawalTrieRoot, Array.mk withdrawals⟩
+      blockHeader := ← parseHeader header
+      transactions := ⟨transactionTrieRoot, Array.mk (← ts.mapM parseTransaction)⟩
+      ommers := Array.mk (← os.mapM parseHeader)
+      withdrawals := ⟨withdrawalTrieRoot, Array.mk (← ws.mapM parseWithdrawal)⟩
       size := rlp.size
     }
  where
+  /-- A block whose RLP is not of the shape of a block, or whose fields do not have their types. -/
+  malformed : EVM.Exception := .BlockException .RLP_STRUCTURES_ENCODING
+
   parseWithdrawal : 𝕋 → Except EVM.Exception Withdrawal
     | .𝕃 [.𝔹 globalIndex, .𝔹 validatorIndex, .𝔹 recipient, .𝔹 amount] => do
       pure <|
@@ -167,50 +195,73 @@ def deserializeBlock
           (← validateUInt64 validatorIndex (.BlockException .RLP_INVALID_FIELD_OVERFLOW_64))
           (← validateAccountAddress recipient (.BlockException .RLP_INVALID_ADDRESS))
           (← validateUInt64 amount (.BlockException .RLP_INVALID_FIELD_OVERFLOW_64))
-    | _ =>
-      dbg_trace "RLP error: parseWithdrawal"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
-  parseWithdrawals : 𝕋 → Except EVM.Exception (List Withdrawal)
-    | .𝕃 withdrawals => withdrawals.mapM parseWithdrawal
-    | .𝔹 ⟨#[]⟩ => pure []
-    | _ =>
-      dbg_trace "RLP error: parseWithdrawals"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
+    | _ => throw malformed
 
-  parseStorageKey : 𝕋 → Except EVM.Exception UInt256
-    | .𝔹 key => pure <| .ofNat <| fromByteArrayBigEndian key
-    | _ =>
-      dbg_trace "RLP error: parseStorageKey"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
   parseAccessListEntry : 𝕋 → Except EVM.Exception (AccountAddress × Array UInt256)
     | .𝕃 [.𝔹 accountAddress, .𝕃 storageKeys] => do
-      let storageKeys ← storageKeys.mapM parseStorageKey
-      let accountAddress : AccountAddress := .ofNat <| fromByteArrayBigEndian accountAddress
-      pure (accountAddress, Array.mk storageKeys)
-    | _ =>
-      dbg_trace "RLP error: parseAccessListEntry"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
+      let storageKeys ← storageKeys.mapM λ
+        | .𝔹 key => validateHash key malformed
+        | .𝕃 _ => throw malformed
+      pure
+        ( ← validateAccountAddress accountAddress (.BlockException .RLP_INVALID_ADDRESS)
+        , Array.mk storageKeys
+        )
+    | _ => throw malformed
 
-  parseBlobVersionHash : 𝕋 → Except EVM.Exception ByteArray
-    | .𝔹 hash => pure hash
-    | _ =>
-      dbg_trace "RLP error: parseBlobVersionHash"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
+  parseBlobVersionedHash : 𝕋 → Except EVM.Exception ByteArray
+    | .𝔹 hash => validateBytes hash 32 malformed
+    | .𝕃 _ => throw malformed
+
   parseAuthorization : 𝕋 → Except EVM.Exception Authorization
     | .𝕃 [.𝔹 chainId, .𝔹 address, .𝔹 nonce, .𝔹 yParity, .𝔹 r, .𝔹 s] => do
-      pure {
-        chainId := ← validateUInt256 chainId (.TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT)
-        address := ← validateAccountAddress address (.TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT)
-        -- The authorization nonce is a `uint64` and `yParity` a `uint8`.
-        nonce := .ofNat (← validateUInt64 nonce (.TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT)).toNat
-        yParity := ← do
-          let y ← validateUInt256 yParity (.TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT)
-          if y.toNat ≥ 2 ^ 8 then throw (.TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT)
-          pure y
+      let e := .TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT
+      -- The authorization nonce is a `uint64` and `yParity` a `uint8`.
+      let nonce ← validateUInt64 nonce e
+      let yParity ← validateScalar yParity (2 ^ 8) e
+      let _ ← validateUInt256 r e
+      let _ ← validateUInt256 s e
+      pure
+        { chainId := ← validateUInt256 chainId e
+          address := ← validateAccountAddress address e
+          nonce := .ofNat nonce.toNat
+          yParity := .ofNat yParity
+          r
+          s
+        }
+    | _ => throw <| .TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT
+
+  /--
+  The fields that every transaction type has. The gas limit and the fees are
+  unbounded in the execution specs; the model holds them in 256 bits.
+  -/
+  parseBase
+    (nonce : ByteArray) (nonceBound : ℕ) (gasLimit recipient value p r s : ByteArray)
+    : Except EVM.Exception Transaction.Base
+  := do
+    -- The signature values are 256-bit scalars, which the model keeps as bytes.
+    let _ ← validateUInt256 r malformed
+    let _ ← validateUInt256 s malformed
+    pure
+      { nonce := .ofNat (← validateScalar nonce nonceBound malformed)
+        gasLimit := ← validateUInt256 gasLimit malformed
+        recipient := ← validateRecipient recipient (.BlockException .RLP_INVALID_ADDRESS)
+        value := ← validateUInt256 value (.TransactionException .RLP_INVALID_VALUE)
         r
         s
+        data := p
       }
-    | _ => throw <| .TransactionException .TYPE_4_INVALID_AUTHORIZATION_FORMAT
+
+  /-- The fields of the transaction types with an access list (EIP-2930). -/
+  parseWithAccessList
+    (chainId : ByteArray) (accessList : List 𝕋) (y : ByteArray)
+    : Except EVM.Exception Transaction.WithAccessList
+  := do
+    pure
+      { chainId := .ofNat (← validateScalar chainId UInt64.size malformed)
+        accessList := ← accessList.mapM parseAccessListEntry
+        yParity := ← validateUInt256 y malformed
+      }
+
   parseTransaction : 𝕋 → Except EVM.Exception Transaction
     | .𝔹 typePlusPayload => -- Transaction type > 0
       match (typePlusPayload[0]? : Option UInt8), deserializeRLP (typePlusPayload.extract 1 typePlusPayload.size) with
@@ -230,27 +281,12 @@ def deserializeBlock
             , .𝔹 r
             , .𝔹 s
             ]) => do
-            let recipient : Option AccountAddress ←
-              if recipient.isEmpty then pure none
-              else some <$> validateAccountAddress recipient (.BlockException .RLP_INVALID_ADDRESS)
-            let base : Transaction.Base :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian nonce)
-                (.ofNat <| fromByteArrayBigEndian gasLimit)
-                recipient
-                (← validateUInt256 value (.TransactionException .RLP_INVALID_VALUE))
-                r
-                s
-                p
-            let withAccessList : Transaction.WithAccessList :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian chainId)
-                (← accessList.mapM parseAccessListEntry)
-                (.ofNat <| fromByteArrayBigEndian y)
+            let base ← parseBase nonce UInt64.size gasLimit recipient value p r s
+            let withAccessList ← parseWithAccessList chainId accessList y
             let dynamic : DynamicFeeTransaction :=
               .mk base withAccessList
-                (.ofNat <| fromByteArrayBigEndian maxFeePerGas)
-                (.ofNat <| fromByteArrayBigEndian maxPriorityFeePerGas)
+                (← validateUInt256 maxFeePerGas malformed)
+                (← validateUInt256 maxPriorityFeePerGas malformed)
             pure <| .setCode <|
               SetCodeTransaction.mk dynamic (← authorizationList.mapM parseAuthorization)
         | some 3, some -- Type 3 transactions
@@ -271,39 +307,17 @@ def deserializeBlock
             , .𝔹 s
             ]
           ) => do
-            let recipient : Option AccountAddress:=
-              if recipient.isEmpty then none
-              else some <| .ofNat <| fromByteArrayBigEndian recipient
-            let accessList ← accessList.mapM parseAccessListEntry
-
-            let base : Transaction.Base :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian nonce)
-                (.ofNat <| fromByteArrayBigEndian gasLimit)
-                recipient
-                (← validateUInt256 value (.TransactionException .RLP_INVALID_VALUE))
-                r
-                s
-                p
-            let withAccessList : Transaction.WithAccessList :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian chainId)
-                accessList
-                (.ofNat <| fromByteArrayBigEndian y)
-            let maxPriorityFeePerGas :=
-              .ofNat <| fromByteArrayBigEndian maxPriorityFeePerGas
-            let maxFeePerGas := .ofNat <| fromByteArrayBigEndian maxFeePerGas
-            let maxFeePerBlobGas :=
-              .ofNat <| fromByteArrayBigEndian maxFeePerBlobGas
-            let blobVersionedHashes ←
-              blobVersionedHashes.mapM parseBlobVersionHash
-            let dynamicFeeTransaction : DynamicFeeTransaction :=
-              .mk base withAccessList maxFeePerGas maxPriorityFeePerGas
+            let base ← parseBase nonce UInt256.size gasLimit recipient value p r s
+            let withAccessList ← parseWithAccessList chainId accessList y
+            let dynamic : DynamicFeeTransaction :=
+              .mk base withAccessList
+                (← validateUInt256 maxFeePerGas malformed)
+                (← validateUInt256 maxPriorityFeePerGas malformed)
             pure <| .blob <|
               BlobTransaction.mk
-                dynamicFeeTransaction
-                  maxFeePerBlobGas
-                  blobVersionedHashes
+                dynamic
+                (← validateUInt256 maxFeePerBlobGas malformed)
+                (← blobVersionedHashes.mapM parseBlobVersionedHash)
         | some 2, some -- Type 2 transactions
           (.𝕃
             [ .𝔹 chainId
@@ -320,34 +334,12 @@ def deserializeBlock
             , .𝔹 s
             ]
           ) => do
-            let recipient : Option AccountAddress:=
-              if recipient.isEmpty then none
-              else some <| .ofNat <| fromByteArrayBigEndian recipient
-            let accessList ← accessList.mapM parseAccessListEntry
-
-            let base : Transaction.Base :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian nonce)
-                (.ofNat <| fromByteArrayBigEndian gasLimit)
-                recipient
-                (← validateUInt256 value (.TransactionException .RLP_INVALID_VALUE))
-                r
-                s
-                p
-            let withAccessList : Transaction.WithAccessList :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian chainId)
-                accessList
-                (.ofNat <| fromByteArrayBigEndian y)
-            let maxPriorityFeePerGas :=
-              .ofNat <| fromByteArrayBigEndian maxPriorityFeePerGas
-            let maxFeePerGas :=
-              .ofNat <| fromByteArrayBigEndian maxFeePerGas
+            let base ← parseBase nonce UInt256.size gasLimit recipient value p r s
+            let withAccessList ← parseWithAccessList chainId accessList y
             pure <| .dynamic <|
-              DynamicFeeTransaction.mk
-                base
-                withAccessList
-                maxFeePerGas maxPriorityFeePerGas
+              DynamicFeeTransaction.mk base withAccessList
+                (← validateUInt256 maxFeePerGas malformed)
+                (← validateUInt256 maxPriorityFeePerGas malformed)
         | some 1, some -- Type 1 transactions
           (.𝕃
             [ .𝔹 chainId
@@ -363,30 +355,11 @@ def deserializeBlock
             , .𝔹 s
             ]
           ) => do
-            let recipient : Option AccountAddress:=
-              if recipient.isEmpty then none
-              else some <| .ofNat <| fromByteArrayBigEndian recipient
-            let accessList ← accessList.mapM parseAccessListEntry
-
-            let base : Transaction.Base :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian nonce)
-                (.ofNat <| fromByteArrayBigEndian gasLimit)
-                recipient
-                (← validateUInt256 value (.TransactionException .RLP_INVALID_VALUE))
-                r
-                s
-                p
-            let withAccessList : Transaction.WithAccessList :=
-              .mk
-                (.ofNat <| fromByteArrayBigEndian chainId)
-                accessList
-                (.ofNat <| fromByteArrayBigEndian y)
-            let gasPrice := .ofNat <| fromByteArrayBigEndian gasPrice
-            pure <| .access <| AccessListTransaction.mk base withAccessList ⟨gasPrice⟩
-        | _, _ =>
-          dbg_trace "RLP error: deserializeRLP could not parse non-legacy transaction"
-          throw <| .BlockException .RLP_STRUCTURES_ENCODING
+            let base ← parseBase nonce UInt256.size gasLimit recipient value p r s
+            let withAccessList ← parseWithAccessList chainId accessList y
+            pure <| .access <|
+              AccessListTransaction.mk base withAccessList ⟨← validateUInt256 gasPrice malformed⟩
+        | _, _ => throw malformed
     | .𝕃
       [ .𝔹 nonce
       , .𝔹 gasPrice
@@ -398,128 +371,70 @@ def deserializeBlock
       , .𝔹 r
       , .𝔹 s
       ] => do
-        let recipient : Option AccountAddress:=
-          if recipient.isEmpty then none
-          else some <| .ofNat <| fromByteArrayBigEndian recipient
+        let base ← parseBase nonce UInt256.size gasLimit recipient value p r s
+        pure <| .legacy <|
+          LegacyTransaction.mk base
+            ⟨← validateUInt256 gasPrice malformed⟩
+            (← validateUInt256 w malformed)
+    | _ => throw malformed
 
-        let base : Transaction.Base :=
-          Transaction.Base.mk
-            (.ofNat <| fromByteArrayBigEndian nonce)
-            (.ofNat <| fromByteArrayBigEndian gasLimit)
-            recipient
-            (← validateUInt256 value (.TransactionException .RLP_INVALID_VALUE))
-            r
-            s
-            p
-        let gasPrice := .ofNat <| fromByteArrayBigEndian gasPrice
-        let w := .ofNat <| fromByteArrayBigEndian w
-        pure <| .legacy <| LegacyTransaction.mk base ⟨gasPrice⟩ w
-    | _ =>
-      dbg_trace "RLP error: parseTransaction"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
-  parseTransactions : 𝕋 → Except EVM.Exception (List Transaction)
-    | .𝕃 transactions => transactions.mapM parseTransaction
-    | .𝔹 ⟨#[]⟩ => pure []
-    | _ =>
-      dbg_trace "RLP error: parseTransactions"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
+  /--
+  A header of Cancun (20 fields) or of Prague and later (21 fields, with the
+  EIP-7685 `requestsHash`). Whether the fields match the block's fork is
+  checked with the block (`validateHeader`).
+  -/
   parseHeader : 𝕋 → Except EVM.Exception BlockHeader
     | .𝕃
-      [ .𝔹 parentHash
-      , .𝔹 uncleHash
-      , .𝔹 coinbase
-      , .𝔹 stateRoot
-      , .𝔹 transactionsTrie
-      , .𝔹 receiptTrie
-      , .𝔹 bloom
-      , .𝔹 difficulty
-      , .𝔹 number
-      , .𝔹 gasLimit
-      , .𝔹 gasUsed
-      , .𝔹 timestamp
-      , .𝔹 extraData
-      , .𝔹 mixHash
-      , .𝔹 nonce
-      , .𝔹 baseFeePerGas
-      , .𝔹 withdrawalsRoot
-      , .𝔹 blobGasUsed
-      , .𝔹 excessBlobGas
-      , .𝔹 parentBeaconBlockRoot
-      , .𝔹 requestsHash
-      ]
-      => do
-        if requestsHash.size ≠ 32 then
-          throw <| .BlockException .RLP_STRUCTURES_ENCODING
-        pure <|
-        BlockHeader.mk
-          (.ofNat <| fromByteArrayBigEndian parentHash)
-          (.ofNat <| fromByteArrayBigEndian uncleHash)
-          (.ofNat <| fromByteArrayBigEndian coinbase)
-          (.ofNat <| fromByteArrayBigEndian stateRoot)
-          transactionsTrie
-          receiptTrie
-          bloom
-          (fromByteArrayBigEndian difficulty)
-          (fromByteArrayBigEndian number)
-          (fromByteArrayBigEndian gasLimit)
-          (fromByteArrayBigEndian gasUsed)
-          (fromByteArrayBigEndian timestamp)
-          extraData
-          (.ofNat <| fromByteArrayBigEndian nonce)
-          (.ofNat <| fromByteArrayBigEndian mixHash)
-          (fromByteArrayBigEndian baseFeePerGas)
-          parentBeaconBlockRoot
-          withdrawalsRoot
-          (.ofNat <| fromByteArrayBigEndian blobGasUsed)
-          (.ofNat <| fromByteArrayBigEndian excessBlobGas)
-          (some requestsHash)
-    | .𝕃
-      [ .𝔹 parentHash
-      , .𝔹 uncleHash
-      , .𝔹 coinbase
-      , .𝔹 stateRoot
-      , .𝔹 transactionsTrie
-      , .𝔹 receiptTrie
-      , .𝔹 bloom
-      , .𝔹 difficulty
-      , .𝔹 number
-      , .𝔹 gasLimit
-      , .𝔹 gasUsed
-      , .𝔹 timestamp
-      , .𝔹 extraData
-      , .𝔹 mixHash
-      , .𝔹 nonce
-      , .𝔹 baseFeePerGas
-      , .𝔹 withdrawalsRoot
-      , .𝔹 blobGasUsed
-      , .𝔹 excessBlobGas
-      , .𝔹 parentBeaconBlockRoot
-      ]
-      => pure <|
-        BlockHeader.mk
-          (.ofNat <| fromByteArrayBigEndian parentHash)
-          (.ofNat <| fromByteArrayBigEndian uncleHash)
-          (.ofNat <| fromByteArrayBigEndian coinbase)
-          (.ofNat <| fromByteArrayBigEndian stateRoot)
-          transactionsTrie
-          receiptTrie
-          bloom
-          (fromByteArrayBigEndian difficulty)
-          (fromByteArrayBigEndian number)
-          (fromByteArrayBigEndian gasLimit)
-          (fromByteArrayBigEndian gasUsed)
-          (fromByteArrayBigEndian timestamp)
-          extraData
-          (.ofNat <| fromByteArrayBigEndian nonce)
-          (.ofNat <| fromByteArrayBigEndian mixHash)
-          (fromByteArrayBigEndian baseFeePerGas)
-          parentBeaconBlockRoot
-          withdrawalsRoot
-          (.ofNat <| fromByteArrayBigEndian blobGasUsed)
-          (.ofNat <| fromByteArrayBigEndian excessBlobGas)
-          none
-    | _ =>
-      dbg_trace "Block header has wrong RLP structure"
-      throw <| .BlockException .RLP_STRUCTURES_ENCODING
+      ( .𝔹 parentHash
+      :: .𝔹 ommersHash
+      :: .𝔹 coinbase
+      :: .𝔹 stateRoot
+      :: .𝔹 transactionsRoot
+      :: .𝔹 receiptsRoot
+      :: .𝔹 bloom
+      :: .𝔹 difficulty
+      :: .𝔹 number
+      :: .𝔹 gasLimit
+      :: .𝔹 gasUsed
+      :: .𝔹 timestamp
+      :: .𝔹 extraData
+      :: .𝔹 prevRandao
+      :: .𝔹 nonce
+      :: .𝔹 baseFeePerGas
+      :: .𝔹 withdrawalsRoot
+      :: .𝔹 blobGasUsed
+      :: .𝔹 excessBlobGas
+      :: .𝔹 parentBeaconBlockRoot
+      :: rest
+      ) => do
+        let requestsHash ←
+          match rest with
+            | [] => pure none
+            | [.𝔹 requestsHash] => some <$> validateBytes requestsHash 32 malformed
+            | _ => throw malformed
+        pure
+          { parentHash := ← validateHash parentHash malformed
+            ommersHash := ← validateHash ommersHash malformed
+            beneficiary := ← validateAccountAddress coinbase malformed
+            stateRoot := ← validateHash stateRoot malformed
+            transRoot := ← validateBytes transactionsRoot 32 malformed
+            receiptRoot := ← validateBytes receiptsRoot 32 malformed
+            logsBloom := ← validateBytes bloom 256 malformed
+            difficulty := ← validateNat difficulty malformed
+            number := ← validateNat number malformed
+            gasLimit := ← validateNat gasLimit malformed
+            gasUsed := ← validateNat gasUsed malformed
+            timestamp := ← validateScalar timestamp UInt256.size malformed
+            extraData
+            nonce := .ofNat <| fromByteArrayBigEndian (← validateBytes nonce 8 malformed)
+            prevRandao := ← validateHash prevRandao malformed
+            baseFeePerGas := ← validateNat baseFeePerGas malformed
+            parentBeaconBlockRoot := ← validateBytes parentBeaconBlockRoot 32 malformed
+            withdrawalsRoot := ← validateBytes withdrawalsRoot 32 malformed
+            blobGasUsed := ← validateUInt64 blobGasUsed malformed
+            excessBlobGas := ← validateUInt64 excessBlobGas malformed
+            requestsHash
+          }
+    | _ => throw malformed
 
 end Ethereum

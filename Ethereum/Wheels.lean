@@ -275,85 +275,71 @@ inductive 𝕋 where
   deriving Repr, BEq
 
 
-def lengthRLP (rlp : ByteArray) : Option ℕ :=
-  let len := rlp.size
-  if len = 0 then
-    none
-  else
-    let rlp₀ := rlp.get! 0
-    if rlp₀ ≤ 0x7f then
-      some 1
-    else
-      let strLen := rlp₀.toNat - 0x80
-      if rlp₀ ≤ 0xb7 ∧ len > strLen then
-        some (1 + strLen)
-      else
-        let lenOfStrLen := rlp₀.toNat - 0xb7
-        if rlp₀ ≤ 0xbf ∧ len > lenOfStrLen + strLen then
-          let strLen :=
-            Ethereum.fromByteArrayBigEndian
-              (rlp.readWithoutPadding 1 lenOfStrLen)
-          some (1 + lenOfStrLen + strLen)
-        else
-          let listLen := rlp₀.toNat - 0xc0
-          if rlp₀ ≤ 0xf7 ∧ len > listLen then do
-            some (1 + listLen)
-          else
-            let lenOfListLen := rlp₀.toNat - 0xf7
-            let listLen :=
-              Ethereum.fromByteArrayBigEndian
-                (rlp.readWithoutPadding 1 lenOfListLen)
-            if len > lenOfListLen + listLen then do
-              some (1 + lenOfListLen + listLen)
-            else
-              none
+/-!
+## RLP decoding
 
+The decoder accepts only canonical encodings, the outputs of `RLP`, so that
+an encoding decodes to exactly one tree and back: a single byte below `0x80`
+encodes itself, a length below 56 is in the short form, a long-form length
+has no leading zeros, and an item is all of its input, with no trailing bytes.
+-/
+
+/--
+The prefix of the canonical RLP item at the start of `rlp`: whether it is a
+list, and the offset and length of its payload, which lies within `rlp`.
+`rlp` may continue after the item.
+-/
+def prefixRLP (rlp : ByteArray) : Option (Bool × ℕ × ℕ) := do
+  let b := (← rlp[0]?).toNat
+  if b < 0x80 then
+    pure (false, 0, 1)
+  else if b ≤ 0xb7 then
+    let len := b - 0x80
+    -- A single byte below `0x80` encodes itself.
+    if len = 1 ∧ rlp.size > 1 ∧ (rlp.get! 1).toNat < 0x80 then none
+    item false 1 len
+  else if b ≤ 0xbf then
+    let lenOfLen := b - 0xb7
+    item false (1 + lenOfLen) (← longLength lenOfLen)
+  else if b ≤ 0xf7 then
+    item true 1 (b - 0xc0)
+  else
+    let lenOfLen := b - 0xf7
+    item true (1 + lenOfLen) (← longLength lenOfLen)
+ where
+  item (isList : Bool) (offset len : ℕ) : Option (Bool × ℕ × ℕ) :=
+    if offset + len ≤ rlp.size then some (isList, offset, len) else none
+  /-- A long-form length of `lenOfLen` bytes: no leading zeros, and at least 56. -/
+  longLength (lenOfLen : ℕ) : Option ℕ := do
+    if rlp.size < 1 + lenOfLen ∨ rlp[1]? = some 0 then none
+    let len := Ethereum.fromByteArrayBigEndian (rlp.extract 1 (1 + lenOfLen))
+    if len < 56 then none
+    pure len
+
+/-- The size of the canonical RLP item at the start of `rlp`. -/
+def lengthRLP (rlp : ByteArray) : Option ℕ := do
+  let (_, offset, len) ← prefixRLP rlp
+  pure (offset + len)
+
+/-- The canonical RLP items whose concatenation is `rlp`, a list's payload. -/
 partial def separateListRLP (rlp : ByteArray) : Option (List ByteArray) := do
   if rlp.isEmpty then pure []
   else
     let headLen ← lengthRLP rlp
-    let head := rlp.readWithoutPadding 0 headLen
-    let tail ← separateListRLP (rlp.readWithoutPadding headLen rlp.size)
-    pure <| head :: tail
+    let tail ← separateListRLP (rlp.extract headLen rlp.size)
+    pure <| rlp.extract 0 headLen :: tail
 
-def oneStepRLP (rlp : ByteArray) : Option (Sum ByteArray (List ByteArray)) :=
-  let len := rlp.size
-  if len = 0 then
-    none
-  else
-    let rlp₀ := rlp.get! 0
-    if rlp₀ ≤ 0x7f then
-      let data := .inl ⟨#[rlp₀]⟩
-      some data
-    else
-      let strLen := rlp₀.toNat - 0x80
-      if rlp₀ ≤ 0xb7 ∧ len > strLen then
-        let data := .inl (rlp.readWithoutPadding 1 strLen)
-        some data
-      else
-        let lenOfStrLen := rlp₀.toNat - 0xb7
-        if rlp₀ ≤ 0xbf ∧ len > lenOfStrLen + strLen then
-          let strLen :=
-            Ethereum.fromByteArrayBigEndian
-              (rlp.readWithoutPadding 1 lenOfStrLen)
-          let data := .inl (rlp.readWithoutPadding (1 + lenOfStrLen) strLen)
-          some data
-        else
-          let listLen := rlp₀.toNat - 0xc0
-          if rlp₀ ≤ 0xf7 ∧ len > listLen then do
-            let list ← separateListRLP (rlp.readWithoutPadding 1 listLen)
-            some <| .inr list
-          else
-            let lenOfListLen := rlp₀.toNat - 0xf7
-            let listLen :=
-              Ethereum.fromByteArrayBigEndian
-                (rlp.readWithoutPadding 1 lenOfListLen)
-            if len > lenOfListLen + listLen then do
-              let list ← separateListRLP (rlp.readWithoutPadding (1 + lenOfListLen) listLen)
-              some <| .inr list
-            else
-              none
+/--
+Decodes one level of the canonical RLP item `rlp`: a byte array, or the
+encodings of the items of a list. `none` unless `rlp` is exactly one item.
+-/
+def oneStepRLP (rlp : ByteArray) : Option (Sum ByteArray (List ByteArray)) := do
+  let (isList, offset, len) ← prefixRLP rlp
+  if offset + len ≠ rlp.size then none
+  let payload := rlp.extract offset (offset + len)
+  if isList then Sum.inr <$> separateListRLP payload else pure (.inl payload)
 
+/-- Decodes the canonical RLP encoding `rlp`. -/
 partial def deserializeRLP (rlp : ByteArray) : Option 𝕋 := do
   match ← oneStepRLP rlp with
     | .inl byteArray =>
