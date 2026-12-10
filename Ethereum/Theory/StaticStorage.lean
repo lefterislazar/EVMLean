@@ -276,7 +276,7 @@ theorem accountCodeStateEq_final_of_empty_or_self {σ τ ρ : AccountMap}
     · simp [hempty, hστ]
 
 theorem precompiled_Theta_accountMap_eq
-    (σ σ₀ : AccountMap)
+    (σ : AccountMap)
     (A : Substate)
     (s r pc : AccountAddress)
     (g v v' : UInt256)
@@ -285,7 +285,7 @@ theorem precompiled_Theta_accountMap_eq
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w).1 =
       (let σ₁ := sendEth r s v true σ
        let I : ExecutionEnv :=
@@ -299,12 +299,12 @@ theorem precompiled_Theta_accountMap_eq
   rfl
 
 theorem accountStorageStateEq_of_precompiled_Theta
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r pc : AccountAddress} {g g' v v' : UInt256}
     {d out : ByteArray} {e : Fin 1025} {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r
+    (hTheta : Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, out)) :
     accountStorageStateEq σ σ' := by
@@ -313,23 +313,23 @@ theorem accountStorageStateEq_of_precompiled_Theta
     { codeOwner := r, source := s, weiValue := v', calldata := d,
       code := default, block := blockEnv, tx := txEnv, depth := e, perm := w}
   have hproj :
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w).1 = σ' := by
     simpa using congrArg (fun x => x.1) hTheta
   rw [← hproj]
-  rw [precompiled_Theta_accountMap_eq σ σ₀ A s r pc g v v' d e blockEnv
+  rw [precompiled_Theta_accountMap_eq σ A s r pc g v v' d e blockEnv
     txEnv w]
   exact accountStorageStateEq_final_of_empty_or_self
     (sendEth_accountStorageStateEq r s v true σ)
     (by simpa [σ₁, I] using precompiled_result_accountMap_empty_or_self pc σ₁ g A I)
 
 theorem accountCodeStateEq_of_precompiled_Theta
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r pc : AccountAddress} {g g' v v' : UInt256}
     {d out : ByteArray} {e : Fin 1025} {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r
+    (hTheta : Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, out)) :
     accountCodeStateEq σ σ' := by
@@ -338,23 +338,23 @@ theorem accountCodeStateEq_of_precompiled_Theta
     { codeOwner := r, source := s, weiValue := v', calldata := d,
       code := default, block := blockEnv, tx := txEnv, depth := e, perm := w}
   have hproj :
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w).1 = σ' := by
     simpa using congrArg (fun x => x.1) hTheta
   rw [← hproj]
-  rw [precompiled_Theta_accountMap_eq σ σ₀ A s r pc g v v' d e blockEnv
+  rw [precompiled_Theta_accountMap_eq σ A s r pc g v v' d e blockEnv
     txEnv w]
   exact accountCodeStateEq_final_of_empty_or_self
     (sendEth_accountCodeStateEq r s v true σ)
     (by simpa [σ₁, I] using precompiled_result_accountMap_empty_or_self pc σ₁ g A I)
 
 theorem accountStaticStateEq_of_precompiled_Theta
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r pc : AccountAddress} {g g' v v' : UInt256}
     {d out : ByteArray} {e : Fin 1025} {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r
+    (hTheta : Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, out)) :
     accountStaticStateEq σ σ' := by
@@ -1020,11 +1020,11 @@ lemma call_static_stateStorageStateEq_at_depth
     {gas source recipient t value value' inOffset inSize outOffset outSize x : UInt256}
     {permission : Bool} {evmState state' : State}
     (hdepth : 1024 - evmState.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ')
     (hperm : permission = false)
@@ -1039,7 +1039,7 @@ lemma call_static_stateStorageStateEq_at_depth
     rw [← hstate]
     simp [stateStorageStateEq]
     let θ :=
-      Θ (fork := fork) evmState.accountMap evmState.σ₀
+      Θ (fork := fork) evmState.accountMap
         (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (AccountAddress.ofUInt256 source)
         (AccountAddress.ofUInt256 recipient)
@@ -1051,7 +1051,7 @@ lemma call_static_stateStorageStateEq_at_depth
         (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
         (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx false
     have hθ :
-        Θ (fork := fork) evmState.accountMap evmState.σ₀
+        Θ (fork := fork) evmState.accountMap
           (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
           (AccountAddress.ofUInt256 source)
           (AccountAddress.ofUInt256 recipient)
@@ -1065,7 +1065,7 @@ lemma call_static_stateStorageStateEq_at_depth
         (θ.1, θ.2.1, θ.2.2.1, θ.2.2.2.1, θ.2.2.2.2) := by
       rfl
     have hpres : accountStorageStateEq evmState.accountMap θ.1 :=
-      ihTheta _ evmState.accountMap evmState.σ₀
+      ihTheta _ evmState.accountMap
         (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (AccountAddress.ofUInt256 source)
         (AccountAddress.ofUInt256 recipient)
@@ -1110,11 +1110,11 @@ lemma step_system_call_static_stateStorageStateEq_of_Z_at_depth
     {state stateZ stepped : State} {cost : Nat}
     (hcallkind : op = .CALL ∨ op = .CALLCODE ∨ op = .DELEGATECALL ∨ op = .STATICCALL)
     (hdepth : 1024 - state.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ')
     (hperm : state.executionEnv.perm = false)
@@ -1337,11 +1337,11 @@ theorem step_system_static_stateStorageStateEq_of_Z_succ_depth
     {state stateZ stepped : State} {cost : Nat} :
     state.executionEnv.perm = false →
     1024 - state.executionEnv.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ') →
     Z fork validJumps (.System op) state = .ok (stateZ, cost) →
@@ -1410,11 +1410,11 @@ theorem step_static_stateStorageStateEq_of_Z_succ_depth
     {state stateZ stepped : State} {cost : Nat} :
     state.executionEnv.perm = false →
     1024 - state.executionEnv.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ') →
     Z fork validJumps op state = .ok (stateZ, cost) →
@@ -1509,11 +1509,11 @@ theorem Xstep_static_stateStorageStateEq_succ_depth
     {ret : Option (HaltCause × ByteArray)} :
     state.executionEnv.perm = false →
     1024 - state.executionEnv.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ') →
     Xstep fork validJumps state = .ok (state', ret) →
@@ -1659,11 +1659,11 @@ theorem X_static_stateStorageStateEq_succ_depth
     (fuel : Nat)
     (hperm : state.executionEnv.perm = false)
     (hdepth : 1024 - state.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ')
     (hX : X fork fuel validJumps state = .ok (.success state' out)) :
@@ -1708,18 +1708,17 @@ theorem X_static_stateStorageStateEq_succ_depth
                   exact hnext
 
 theorem Xi_static_accountStorageStateEq_max_depth
-    {σ σ₀ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
+    {σ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
     {I : ExecutionEnv} {out : ByteArray} :
     I.perm = false →
     I.depth = 1024 →
-    Ξ fork σ σ₀ g A I =
+    Ξ fork σ g A I =
       .ok (.success (σ', g', A') out) →
     accountStorageStateEq σ σ' := by
   intro hperm hdepth hXi
   let freshEvmState : State :=
     { (default : State) with
       accountMap := σ
-      σ₀ := σ₀
       executionEnv := I
       substate := A
       machineState.gasAvailable := .ofUInt256 g
@@ -1753,25 +1752,24 @@ theorem Xi_static_accountStorageStateEq_max_depth
 
 theorem Xi_static_accountStorageStateEq_succ_depth
     {n : Nat}
-    {σ σ₀ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
+    {σ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
     {I : ExecutionEnv} {out : ByteArray} :
     I.perm = false →
     1024 - I.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStorageStateEq σ σ') →
-    Ξ fork σ σ₀ g A I =
+    Ξ fork σ g A I =
       .ok (.success (σ', g', A') out) →
     accountStorageStateEq σ σ' := by
   intro hperm hdepth ihTheta hXi
   let freshEvmState : State :=
     { (default : State) with
       accountMap := σ
-      σ₀ := σ₀
       executionEnv := I
       substate := A
       machineState.gasAvailable := .ofUInt256 g
@@ -1828,7 +1826,7 @@ theorem thetaXiAccountMap_static
               accountStorageStateEq_trans hpre (hxi h)
 
 theorem code_Theta_accountMap_eq
-    (σ σ₀ : AccountMap)
+    (σ : AccountMap)
     (A : Substate)
     (s r : AccountAddress)
     (code : ByteArray)
@@ -1838,7 +1836,7 @@ theorem code_Theta_accountMap_eq
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (.Code code) g v v' d e blockEnv txEnv false).1 =
       (let σ₁ := sendEth r s v true σ
        let I : ExecutionEnv :=
@@ -1846,25 +1844,25 @@ theorem code_Theta_accountMap_eq
           source := s, weiValue := v', depth := e, perm := false,
           code := code, block := blockEnv, tx := txEnv}
        thetaXiAccountMap σ A
-        (Ξ fork σ₁ σ₀ g A I)) := by
+        (Ξ fork σ₁ g A I)) := by
   unfold Θ sendEth thetaXiAccountMap thetaXiResult
   simp
   rfl
 
 theorem Theta_static_accountStorageStateEq
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r : AccountAddress} {c : ToExecute}
     {g g' v v' : UInt256} {d out : ByteArray} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r c
+    (hTheta : Θ fork σ A s r c
         g v v' d e blockEnv txEnv false =
       (σ', g', A', z, out)) :
     accountStorageStateEq σ σ' := by
   generalize hn : 1024 - e.val = n
   induction n generalizing fork txEnv
-      σ σ₀ σ' A A' s r c g g' v v' d out e blockEnv z with
+      σ σ' A A' s r c g g' v v' d out e blockEnv z with
   | zero =>
       have he : e = 1024 := by omega
       subst e
@@ -1878,13 +1876,13 @@ theorem Theta_static_accountStorageStateEq
             { codeOwner := r, calldata := d,
               source := s, weiValue := v', depth := (1024 : Fin 1025), perm := false,
               code := code, block := blockEnv, tx := txEnv}
-          let xi := Ξ fork σ₁ σ₀ g A I
+          let xi := Ξ fork σ₁ g A I
           have hproj :
-              (Θ fork σ σ₀ A s r
+              (Θ fork σ A s r
                 (.Code code) g v v' d (1024 : Fin 1025) blockEnv txEnv false).1 = σ' := by
             simpa [hc] using congrArg (fun x => x.1) hTheta
           rw [← hproj]
-          rw [code_Theta_accountMap_eq σ σ₀ A s r code g v v' d (1024 : Fin 1025) blockEnv txEnv]
+          rw [code_Theta_accountMap_eq σ A s r code g v v' d (1024 : Fin 1025) blockEnv txEnv]
           exact thetaXiAccountMap_static (sendEth_accountStorageStateEq r s v true σ)
             (by
               intro σ' g' A' out hsuccess
@@ -1901,23 +1899,23 @@ theorem Theta_static_accountStorageStateEq
             { codeOwner := r, calldata := d,
               source := s, weiValue := v', depth := e, perm := false,
               code := code, block := blockEnv, tx := txEnv}
-          let xi := Ξ fork σ₁ σ₀ g A I
+          let xi := Ξ fork σ₁ g A I
           have hproj :
-              (Θ fork σ σ₀ A s r
+              (Θ fork σ A s r
                 (.Code code) g v v' d e blockEnv txEnv false).1 = σ' := by
             simpa [hc] using congrArg (fun x => x.1) hTheta
           rw [← hproj]
-          rw [code_Theta_accountMap_eq σ σ₀ A s r code g v v' d e blockEnv txEnv]
+          rw [code_Theta_accountMap_eq σ A s r code g v v' d e blockEnv txEnv]
           exact thetaXiAccountMap_static (sendEth_accountStorageStateEq r s v true σ)
             (by
               intro σ' g' A' out hsuccess
               exact Xi_static_accountStorageStateEq_succ_depth (n := n) (I := I)
                 rfl (by simpa [I] using hn)
                 (by
-                  intro forkᵢ σᵢ σ₀ᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
+                  intro forkᵢ σᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
                     txEnvᵢ σ'ᵢ g'ᵢ A'ᵢ zᵢ outᵢ heᵢ hThetaᵢ
                   exact ih (txEnv := txEnvᵢ)
-                    (σ := σᵢ) (σ₀ := σ₀ᵢ) (σ' := σ'ᵢ) (A := Aᵢ) (A' := A'ᵢ)
+                    (σ := σᵢ) (σ' := σ'ᵢ) (A := Aᵢ) (A' := A'ᵢ)
                     (s := sᵢ) (r := rᵢ) (c := cᵢ) (g := gᵢ) (g' := g'ᵢ)
                     (v := vᵢ) (v' := v'ᵢ) (d := dᵢ) (out := outᵢ)
                     (e := eᵢ) (blockEnv := blockEnvᵢ) (z := zᵢ) hThetaᵢ heᵢ)
@@ -1986,11 +1984,11 @@ lemma call_static_stateStaticStateEq_at_depth
     {gas source recipient t value value' inOffset inSize outOffset outSize x : UInt256}
     {permission : Bool} {evmState state' : State}
     (hdepth : 1024 - evmState.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ')
     (hperm : permission = false)
@@ -2005,7 +2003,7 @@ lemma call_static_stateStaticStateEq_at_depth
     rw [← hstate]
     simp [stateStaticStateEq]
     let θ :=
-      Θ (fork := fork) evmState.accountMap evmState.σ₀
+      Θ (fork := fork) evmState.accountMap
         (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (AccountAddress.ofUInt256 source)
         (AccountAddress.ofUInt256 recipient)
@@ -2017,7 +2015,7 @@ lemma call_static_stateStaticStateEq_at_depth
         (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
         (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx false
     have hθ :
-        Θ (fork := fork) evmState.accountMap evmState.σ₀
+        Θ (fork := fork) evmState.accountMap
           (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
           (AccountAddress.ofUInt256 source)
           (AccountAddress.ofUInt256 recipient)
@@ -2031,7 +2029,7 @@ lemma call_static_stateStaticStateEq_at_depth
         (θ.1, θ.2.1, θ.2.2.1, θ.2.2.2.1, θ.2.2.2.2) := by
       rfl
     have hpres : accountStaticStateEq evmState.accountMap θ.1 :=
-      ihTheta _ evmState.accountMap evmState.σ₀
+      ihTheta _ evmState.accountMap
         (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (AccountAddress.ofUInt256 source)
         (AccountAddress.ofUInt256 recipient)
@@ -2076,11 +2074,11 @@ lemma step_system_call_static_stateStaticStateEq_of_Z_at_depth
     {state stateZ stepped : State} {cost : Nat}
     (hcallkind : op = .CALL ∨ op = .CALLCODE ∨ op = .DELEGATECALL ∨ op = .STATICCALL)
     (hdepth : 1024 - state.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ')
     (hperm : state.executionEnv.perm = false)
@@ -2303,11 +2301,11 @@ theorem step_system_static_stateStaticStateEq_of_Z_succ_depth
     {state stateZ stepped : State} {cost : Nat} :
     state.executionEnv.perm = false →
     1024 - state.executionEnv.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ') →
     Z fork validJumps (.System op) state = .ok (stateZ, cost) →
@@ -2376,11 +2374,11 @@ theorem step_static_stateStaticStateEq_of_Z_succ_depth
     {state stateZ stepped : State} {cost : Nat} :
     state.executionEnv.perm = false →
     1024 - state.executionEnv.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ') →
     Z fork validJumps op state = .ok (stateZ, cost) →
@@ -2475,11 +2473,11 @@ theorem Xstep_static_stateStaticStateEq_succ_depth
     {ret : Option (HaltCause × ByteArray)} :
     state.executionEnv.perm = false →
     1024 - state.executionEnv.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ') →
     Xstep fork validJumps state = .ok (state', ret) →
@@ -2587,11 +2585,11 @@ theorem X_static_stateStaticStateEq_succ_depth
     (fuel : Nat)
     (hperm : state.executionEnv.perm = false)
     (hdepth : 1024 - state.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ')
     (hX : X fork fuel validJumps state = .ok (.success state' out)) :
@@ -2636,18 +2634,17 @@ theorem X_static_stateStaticStateEq_succ_depth
                   exact hnext
 
 theorem Xi_static_accountStaticStateEq_max_depth
-    {σ σ₀ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
+    {σ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
     {I : ExecutionEnv} {out : ByteArray} :
     I.perm = false →
     I.depth = 1024 →
-    Ξ fork σ σ₀ g A I =
+    Ξ fork σ g A I =
       .ok (.success (σ', g', A') out) →
     accountStaticStateEq σ σ' := by
   intro hperm hdepth hXi
   let freshEvmState : State :=
     { (default : State) with
       accountMap := σ
-      σ₀ := σ₀
       executionEnv := I
       substate := A
       machineState.gasAvailable := .ofUInt256 g
@@ -2681,25 +2678,24 @@ theorem Xi_static_accountStaticStateEq_max_depth
 
 theorem Xi_static_accountStaticStateEq_succ_depth
     {n : Nat}
-    {σ σ₀ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
+    {σ σ' : AccountMap} {g g' : UInt256} {A A' : Substate}
     {I : ExecutionEnv} {out : ByteArray} :
     I.perm = false →
     1024 - I.depth.val = n + 1 →
-    (∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv
         σ' g' A' z out,
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv false =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv false =
             (σ', g', A', z, out) →
           accountStaticStateEq σ σ') →
-    Ξ fork σ σ₀ g A I =
+    Ξ fork σ g A I =
       .ok (.success (σ', g', A') out) →
     accountStaticStateEq σ σ' := by
   intro hperm hdepth ihTheta hXi
   let freshEvmState : State :=
     { (default : State) with
       accountMap := σ
-      σ₀ := σ₀
       executionEnv := I
       substate := A
       machineState.gasAvailable := .ofUInt256 g
@@ -2756,19 +2752,19 @@ theorem thetaXiAccountMap_static_accountStaticStateEq
               accountStaticStateEq_trans hpre (hxi h)
 
 theorem Theta_static_accountStaticStateEq
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r : AccountAddress} {c : ToExecute}
     {g g' v v' : UInt256} {d out : ByteArray} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r c
+    (hTheta : Θ fork σ A s r c
         g v v' d e blockEnv txEnv false =
       (σ', g', A', z, out)) :
     accountStaticStateEq σ σ' := by
   generalize hn : 1024 - e.val = n
   induction n generalizing fork txEnv
-      σ σ₀ σ' A A' s r c g g' v v' d out e blockEnv z with
+      σ σ' A A' s r c g g' v v' d out e blockEnv z with
   | zero =>
       have he : e = 1024 := by omega
       subst e
@@ -2782,13 +2778,13 @@ theorem Theta_static_accountStaticStateEq
             { codeOwner := r, calldata := d,
               source := s, weiValue := v', depth := (1024 : Fin 1025), perm := false,
               code := code, block := blockEnv, tx := txEnv}
-          let xi := Ξ fork σ₁ σ₀ g A I
+          let xi := Ξ fork σ₁ g A I
           have hproj :
-              (Θ fork σ σ₀ A s r
+              (Θ fork σ A s r
                 (.Code code) g v v' d (1024 : Fin 1025) blockEnv txEnv false).1 = σ' := by
             simpa [hc] using congrArg (fun x => x.1) hTheta
           rw [← hproj]
-          rw [code_Theta_accountMap_eq σ σ₀ A s r code g v v' d (1024 : Fin 1025) blockEnv
+          rw [code_Theta_accountMap_eq σ A s r code g v v' d (1024 : Fin 1025) blockEnv
             txEnv]
           exact thetaXiAccountMap_static_accountStaticStateEq (sendEth_accountStaticStateEq r s v true σ)
             (by
@@ -2806,13 +2802,13 @@ theorem Theta_static_accountStaticStateEq
             { codeOwner := r, calldata := d,
               source := s, weiValue := v', depth := e, perm := false,
               code := code, block := blockEnv, tx := txEnv}
-          let xi := Ξ fork σ₁ σ₀ g A I
+          let xi := Ξ fork σ₁ g A I
           have hproj :
-              (Θ fork σ σ₀ A s r
+              (Θ fork σ A s r
                 (.Code code) g v v' d e blockEnv txEnv false).1 = σ' := by
             simpa [hc] using congrArg (fun x => x.1) hTheta
           rw [← hproj]
-          rw [code_Theta_accountMap_eq σ σ₀ A s r code g v v' d e blockEnv
+          rw [code_Theta_accountMap_eq σ A s r code g v v' d e blockEnv
             txEnv]
           exact thetaXiAccountMap_static_accountStaticStateEq (sendEth_accountStaticStateEq r s v true σ)
             (by
@@ -2820,10 +2816,10 @@ theorem Theta_static_accountStaticStateEq
               exact Xi_static_accountStaticStateEq_succ_depth (n := n) (I := I)
                 rfl (by simpa [I] using hn)
                 (by
-                  intro forkᵢ σᵢ σ₀ᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
+                  intro forkᵢ σᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
                     txEnvᵢ σ'ᵢ g'ᵢ A'ᵢ zᵢ outᵢ heᵢ hThetaᵢ
                   exact ih (txEnv := txEnvᵢ)
-                    (σ := σᵢ) (σ₀ := σ₀ᵢ) (σ' := σ'ᵢ) (A := Aᵢ) (A' := A'ᵢ)
+                    (σ := σᵢ) (σ' := σ'ᵢ) (A := Aᵢ) (A' := A'ᵢ)
                     (s := sᵢ) (r := rᵢ) (c := cᵢ) (g := gᵢ) (g' := g'ᵢ)
                     (v := vᵢ) (v' := v'ᵢ) (d := dᵢ) (out := outᵢ)
                     (e := eᵢ) (blockEnv := blockEnvᵢ) (z := zᵢ) hThetaᵢ heᵢ)
@@ -2831,13 +2827,13 @@ theorem Theta_static_accountStaticStateEq
 
 
 theorem Theta_static_accountStorageState_eq
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r : AccountAddress} {c : ToExecute}
     {g g' v v' : UInt256} {d out : ByteArray} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r c
+    (hTheta : Θ fork σ A s r c
         g v v' d e blockEnv txEnv false =
       (σ', g', A', z, out)) :
     accountStorageState σ = accountStorageState σ' := by
@@ -2859,7 +2855,7 @@ lemma call_static_stateStorageStateEq
     rw [← hstate]
     simp [stateStorageStateEq]
     let θ :=
-      Θ (fork := fork) evmState.accountMap evmState.σ₀
+      Θ (fork := fork) evmState.accountMap
         (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (AccountAddress.ofUInt256 source)
         (AccountAddress.ofUInt256 recipient)
@@ -2871,7 +2867,7 @@ lemma call_static_stateStorageStateEq
         (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
         (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx false
     have hθ :
-        Θ (fork := fork) evmState.accountMap evmState.σ₀
+        Θ (fork := fork) evmState.accountMap
           (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
           (AccountAddress.ofUInt256 source)
           (AccountAddress.ofUInt256 recipient)
@@ -2892,13 +2888,13 @@ lemma call_static_stateStorageStateEq
     simp [stateStorageStateEq]
 
 theorem Theta_static_accountCodeStateEq
-    {σ σ₀ σ' : AccountMap} {A A' : Substate}
+    {σ σ' : AccountMap} {A A' : Substate}
     {s r : AccountAddress} {c : ToExecute}
     {g g' v v' : UInt256} {d out : ByteArray} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {z : Bool}
-    (hTheta : Θ fork σ σ₀ A s r c
+    (hTheta : Θ fork σ A s r c
         g v v' d e blockEnv txEnv false =
       (σ', g', A', z, out)) :
     accountCodeStateEq σ σ' := by
@@ -2920,7 +2916,7 @@ lemma call_static_stateStaticStateEq
     rw [← hstate]
     simp [stateStaticStateEq]
     let θ :=
-      Θ (fork := fork) evmState.accountMap evmState.σ₀
+      Θ (fork := fork) evmState.accountMap
         (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (AccountAddress.ofUInt256 source)
         (AccountAddress.ofUInt256 recipient)
@@ -2932,7 +2928,7 @@ lemma call_static_stateStaticStateEq
         (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
         (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx false
     have hθ :
-        Θ (fork := fork) evmState.accountMap evmState.σ₀
+        Θ (fork := fork) evmState.accountMap
           (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
           (AccountAddress.ofUInt256 source)
           (AccountAddress.ofUInt256 recipient)

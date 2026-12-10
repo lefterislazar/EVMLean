@@ -244,7 +244,7 @@ inductive account_change_consistent (acc : AccountAddress) : AccountMap → Acco
     account_change_consistent acc σ (sendEthCreate a s v z σ)
 
   | by_own_code
-    {σ σ₀ σ' : AccountMap}
+    {σ σ' : AccountMap}
     {A A' : Substate}
     {s : AccountAddress}
     {g g' v v' : UInt256}
@@ -253,11 +253,11 @@ inductive account_change_consistent (acc : AccountAddress) : AccountMap → Acco
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w z : Bool} {fork : Fork} :
-    Θ fork σ σ₀ A s acc (toExecute fork σ acc) g v v' d e blockEnv txEnv w = (σ', g', A', z, o')
+    Θ fork σ A s acc (toExecute fork σ acc) g v v' d e blockEnv txEnv w = (σ', g', A', z, o')
     → account_change_consistent acc (sendEth acc s v z σ) σ'
 
   | by_own_code_from_start
-    {σ σ₀ σ' : AccountMap}
+    {σ σ' : AccountMap}
     {A A' : Substate}
     {s : AccountAddress}
     {g g' v v' : UInt256}
@@ -266,7 +266,7 @@ inductive account_change_consistent (acc : AccountAddress) : AccountMap → Acco
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w z : Bool} {fork : Fork} :
-    Θ fork σ σ₀ A s acc
+    Θ fork σ A s acc
         (toExecute fork σ acc) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o')
     → account_change_consistent acc σ σ'
@@ -462,11 +462,11 @@ private lemma account_changes_consistent_of_call_except_recipient_succ_depth
     {gas source recipient t value value' inOffset inSize outOffset outSize x : UInt256}
     {permission : Bool} {evmState state' : State} {acc : AccountAddress}
     (hdepth : 1024 - evmState.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv w
         σ' g' A' z o',
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv w =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv w =
             (σ', g', A', z, o') →
           acc ≠ r →
           account_changes_consistent acc σ σ')
@@ -482,7 +482,7 @@ private lemma account_changes_consistent_of_call_except_recipient_succ_depth
     rw [← hstate]
     simp
     let θ := Θ (fork := fork)
-      evmState.accountMap evmState.σ₀
+      evmState.accountMap
       (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
       (AccountAddress.ofUInt256 source)
       (AccountAddress.ofUInt256 recipient)
@@ -494,7 +494,7 @@ private lemma account_changes_consistent_of_call_except_recipient_succ_depth
       (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
       (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx permission
     exact ihTheta
-      _ evmState.accountMap evmState.σ₀
+      _ evmState.accountMap
       (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
       (AccountAddress.ofUInt256 source)
       (AccountAddress.ofUInt256 recipient)
@@ -556,9 +556,9 @@ private lemma account_changes_consistent_of_create_except_owner_succ_depth
     {n : Nat} {value offset size x : UInt256} {salt : Option ByteArray}
     {evmState state' : State} {acc : AccountAddress}
     (hdepth : 1024 - evmState.executionEnv.depth.val = n + 1)
-    (ihLambda : ∀ fork σ σ₀ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w a σ' g' A' z o',
+    (ihLambda : ∀ fork σ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w a σ' g' A' z o',
         1024 - e.val = n →
-          Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+          Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
             (a, σ', g', A', z, o') →
           account_changes_consistent acc σ σ')
     (hacc : acc ≠ evmState.executionEnv.codeOwner)
@@ -582,7 +582,7 @@ private lemma account_changes_consistent_of_create_except_owner_succ_depth
         value ≤ (evmState.accountMap.get? evmState.executionEnv.codeOwner |>.option ⟨0⟩ (·.balance)) ∧
           evmState.executionEnv.depth < 1024 ∧
           (evmState.machineState.memory.readWithPadding offset.toNat size.toNat).size ≤ 49152
-    · let lambdaRes := Lambda fork σStar evmState.σ₀ evmState.substate
+    · let lambdaRes := Lambda fork σStar evmState.substate
         evmState.executionEnv.codeOwner
         (UInt256.ofNat (L evmState.machineState.gasAvailable.toNat))
         value
@@ -599,7 +599,7 @@ private lemma account_changes_consistent_of_create_except_owner_succ_depth
         simp
         omega
       have hrec : account_changes_consistent acc σStar lambdaRes.2.1 :=
-        ihLambda _ σStar evmState.σ₀ evmState.substate
+        ihLambda _ σStar evmState.substate
           evmState.executionEnv.codeOwner
           (UInt256.ofNat (L evmState.machineState.gasAvailable.toNat))
           value
@@ -1304,18 +1304,18 @@ private lemma step_system_consistent_except_owner_succ_depth
     {op : Operation.SOp} {gasCost : Nat} {arg : Option (UInt256 × Nat)}
     {state state' : State} {acc : AccountAddress}
     (hdepth : 1024 - state.executionEnv.depth.val = n + 1)
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv w
         σ' g' A' z o',
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv w =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv w =
             (σ', g', A', z, o') →
           acc ≠ r →
           account_changes_consistent acc σ σ')
-    (ihLambda : ∀ fork σ σ₀ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
+    (ihLambda : ∀ fork σ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
         a σ' g' A' z o',
         1024 - e.val = n →
-          Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+          Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
             (a, σ', g', A', z, o') →
           account_changes_consistent acc σ σ')
     (hacc : acc ≠ state.executionEnv.codeOwner)
@@ -1755,18 +1755,18 @@ theorem account_changes_consistent_except_owner_of_step_max_depth :
 theorem account_changes_consistent_except_owner_of_step_succ_depth :
     ∀ gasCost instr state state' acc,
     (1024 - state.executionEnv.depth.val) = n + 1 →
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv w
         σ' g' A' z o',
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv w =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv w =
             (σ', g', A', z, o') →
           acc ≠ r →
           account_changes_consistent acc σ σ') →
-    (ihLambda : ∀ fork σ σ₀ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
+    (ihLambda : ∀ fork σ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
         a σ' g' A' z o',
         1024 - e.val = n →
-          Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+          Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
             (a, σ', g', A', z, o') →
           account_changes_consistent acc σ σ') →
     step fork gasCost instr state = .ok state' →
@@ -1879,18 +1879,18 @@ theorem account_changes_consistent_except_owner_of_Xstep_max_depth :
 theorem account_changes_consistent_except_owner_of_Xstep_succ_depth :
     ∀ state state' ret acc,
     (1024 - state.executionEnv.depth.val) = n + 1 →
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv w
         σ' g' A' z o',
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv w =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv w =
             (σ', g', A', z, o') →
           acc ≠ r →
           account_changes_consistent acc σ σ') →
-    (ihLambda : ∀ fork σ σ₀ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
+    (ihLambda : ∀ fork σ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
         a σ' g' A' z o',
         1024 - e.val = n →
-          Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+          Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
             (a, σ', g', A', z, o') →
           account_changes_consistent acc σ σ') →
     Xstep fork validJumps state = .ok (state', ret) →
@@ -2018,18 +2018,18 @@ theorem account_changes_consistent_except_owner_of_X_max_depth :
 theorem account_changes_consistent_except_owner_of_X_succ_depth :
     ∀ state state' o acc,
     (1024 - state.executionEnv.depth.val) = n + 1 →
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv w
         σ' g' A' z o',
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv w =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv w =
             (σ', g', A', z, o') →
           acc ≠ r →
           account_changes_consistent acc σ σ') →
-    (ihLambda : ∀ fork σ σ₀ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
+    (ihLambda : ∀ fork σ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
         a σ' g' A' z o',
         1024 - e.val = n →
-          Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+          Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
             (a, σ', g', A', z, o') →
           account_changes_consistent acc σ σ') →
     X fork f validJumps state = .ok (.success state' o) →
@@ -2094,7 +2094,7 @@ theorem account_changes_consistent_except_owner_of_X_succ_depth :
 theorem account_changes_consistent_except_owner_of_Xi_max_depth :
     ∀ σ' g' A' o,
     I.depth = 1024 →
-    Ξ fork σ σ₀ g A I = .ok (.success (σ', g', A') o) →
+    Ξ fork σ g A I = .ok (.success (σ', g', A') o) →
     ∀ acc, acc ≠ I.codeOwner →
       account_changes_consistent acc σ σ'
     := by
@@ -2103,7 +2103,7 @@ theorem account_changes_consistent_except_owner_of_Xi_max_depth :
   set freshState : State :=
     { (default : State) with
       accountMap := σ,
-      σ₀ := σ₀,
+
       executionEnv := I,
       substate := A,
       machineState := { (default : State).machineState with gasAvailable := Sat256.ofUInt256 g } } with hfresh
@@ -2136,21 +2136,21 @@ theorem account_changes_consistent_except_owner_of_Xi_max_depth :
 theorem account_changes_consistent_except_owner_of_Xi_succ_depth :
     ∀ σ' g' A' o n acc,
     (1024 - I.depth.val) = n + 1 →
-    (ihTheta : ∀ fork σ σ₀ A s r c g v v' d (e : Fin 1025) blockEnv
+    (ihTheta : ∀ fork σ A s r c g v v' d (e : Fin 1025) blockEnv
         txEnv w
         σ' g' A' z o',
         1024 - e.val = n →
-          Θ fork σ σ₀ A s r c g v v' d e blockEnv txEnv w =
+          Θ fork σ A s r c g v v' d e blockEnv txEnv w =
             (σ', g', A', z, o') →
           acc ≠ r →
           account_changes_consistent acc σ σ') →
-    (ihLambda : ∀ fork σ σ₀ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
+    (ihLambda : ∀ fork σ A s g v i  (e : Fin 1025) ζ blockEnv txEnv w
         a σ' g' A' z o',
         1024 - e.val = n →
-          Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+          Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
             (a, σ', g', A', z, o') →
           account_changes_consistent acc σ σ') →
-    Ξ fork σ σ₀ g A I = .ok (.success (σ', g', A') o) →
+    Ξ fork σ g A I = .ok (.success (σ', g', A') o) →
     acc ≠ I.codeOwner →
       account_changes_consistent acc σ σ'
     := by
@@ -2159,7 +2159,7 @@ theorem account_changes_consistent_except_owner_of_Xi_succ_depth :
   set freshState : State :=
     { (default : State) with
       accountMap := σ,
-      σ₀ := σ₀,
+
       executionEnv := I,
       substate := A,
       machineState := { (default : State).machineState with gasAvailable := Sat256.ofUInt256 g } } with hfresh
@@ -2219,7 +2219,7 @@ private lemma account_changes_consistent_nonempty_or_sendEth_prelude
     exact account_changes_consistent_sendEth_prelude acc r s v true σ
 
 private lemma precompiled_Theta_accountMap_eq
-    (σ σ₀ : AccountMap)
+    (σ : AccountMap)
     (A : Substate)
     (s r pc : AccountAddress)
     (g v v' : UInt256)
@@ -2228,7 +2228,7 @@ private lemma precompiled_Theta_accountMap_eq
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w).1 =
       (let σ₁ := sendEth r s v true σ
        let I : ExecutionEnv :=
@@ -2250,19 +2250,18 @@ private lemma Xstep_invalid : ∀ (s : State),
 
 private lemma Xi_invalid_singleton_ne_success
 
-    (σ σ₀ : AccountMap)
+    (σ : AccountMap)
     (g : UInt256)
     (A : Substate)
     (I : ExecutionEnv)
     (result : AccountMap × UInt256 × Substate)
     (out : ByteArray) :
-    Ξ fork σ σ₀ g A { I with code := ⟨#[0xfe]⟩ } ≠
+    Ξ fork σ g A { I with code := ⟨#[0xfe]⟩ } ≠
       Except.ok (ExecutionResult.success result out) := by
   intro hXi
   let freshEvmState : State :=
     { (default : State) with
       accountMap := σ
-      σ₀ := σ₀
       executionEnv := { I with code := ⟨#[0xfe]⟩ }
       substate := A
       machineState.gasAvailable := .ofUInt256 g
@@ -2278,7 +2277,7 @@ private lemma Xi_invalid_singleton_ne_success
 
 theorem account_changes_consistent_of_precompiled_Theta :
     ∀ σ' g' A' z o',
-    Θ fork σ σ₀ A s r
+    Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o') →
     toExecute fork σ r = .Precompiled pc →
@@ -2287,7 +2286,7 @@ theorem account_changes_consistent_of_precompiled_Theta :
   intros σ' g' A' z o' hTheta hPrecomp acc
   rw [hPrecomp] at hTheta
   have hσ_proj := congrArg (fun x => x.1) hTheta
-  have hσ : (Θ fork σ σ₀ A s r
+  have hσ : (Θ fork σ A s r
       (.Precompiled pc) g v v' d e blockEnv txEnv w).1 = σ' := by
     simpa using hσ_proj
   rw [← hσ]
@@ -2302,14 +2301,14 @@ theorem account_changes_consistent_of_precompiled_Theta :
 
 theorem account_changes_consistent_except_owner_of_precompiled_Theta :
     ∀ σ' g' A' z o',
-    Θ fork σ σ₀ A s r
+    Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o') →
     ∀ acc, acc ≠ r → account_changes_consistent acc σ σ'
     := by
   intros σ' g' A' z o' hTheta acc hacc_ne_r
   have hσ_proj := congrArg (fun x => x.1) hTheta
-  have hσ : (Θ fork σ σ₀ A s r
+  have hσ : (Θ fork σ A s r
       (.Precompiled pc) g v v' d e blockEnv txEnv w).1 = σ' := by
     simpa using hσ_proj
   rw [← hσ]
@@ -2325,19 +2324,19 @@ theorem account_changes_consistent_except_owner_of_precompiled_Theta :
 
 theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
     ∀ a c σ' g' A' z o' e,
-    (Θ fork σ σ₀ A s r c
+    (Θ fork σ A s r c
         g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o') →
       ∀ acc, acc ≠ r →
         account_changes_consistent acc σ σ') ∧
-    (Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+    (Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
       (a, σ', g', A', z, o') →
       ∀ acc, account_changes_consistent acc σ σ')
     := by
   intros a c σ' g' A' z o' e
   generalize hn : 1024 - e.val = n
   induction n generalizing fork txEnv
-      e σ σ₀ A s r c g v v' d i ζ blockEnv w
+      e σ A s r c g v v' d i ζ blockEnv w
       σ' A' g' z o' a with
   | zero =>
       constructor
@@ -2348,7 +2347,7 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
         | Precompiled pc =>
             exact account_changes_consistent_except_owner_of_precompiled_Theta
               (txEnv := txEnv)
-              (σ := σ) (σ₀ := σ₀) (A := A) (s := s) (r := r)
+              (σ := σ) (A := A) (s := s) (r := r)
               (g := g) (v := v) (v' := v') (d := d) (e := 1024) (blockEnv := blockEnv) (w := w)
               σ' g' A' z o' (by simpa [hc] using hTheta) acc hacc_ne_r
         | Code code =>
@@ -2463,7 +2462,6 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
 
 
                             (σ := σStarCollision)
-                            (σ₀ := σ₀)
                             (g := g)
                             (A := A.addAccessedAccount acc)
                             (I :=
@@ -2483,7 +2481,7 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
         | Precompiled pc =>
             exact account_changes_consistent_except_owner_of_precompiled_Theta
               (txEnv := txEnv)
-              (σ := σ) (σ₀ := σ₀) (A := A) (s := s) (r := r)
+              (σ := σ) (A := A) (s := s) (r := r)
               (g := g) (v := v) (v' := v') (d := d) (e := e) (blockEnv := blockEnv) (w := w)
               σ' g' A' z o' (by simpa [hc] using hTheta) acc hacc_ne_r
         | Code code =>
@@ -2510,21 +2508,21 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
                       (n := n') (acc := acc)) at hXi
                   · exact hXi (by simpa using hacc_ne_r)
                   · simpa using hn
-                  · intro forkᵢ σᵢ σ₀ᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
+                  · intro forkᵢ σᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
                       txEnvᵢ wᵢ
                       σ'ᵢ g'ᵢ A'ᵢ zᵢ o'ᵢ heᵢ hThetaᵢ hacc_ne_rᵢ
                     exact (ih (fork := forkᵢ) (txEnv := txEnvᵢ)
-                      (σ := σᵢ) (σ₀ := σ₀ᵢ)
+                      (σ := σᵢ)
                       (A := Aᵢ) (s := sᵢ) (r := rᵢ) (g := gᵢ)
                       (v := vᵢ) (v' := v'ᵢ) (d := dᵢ) (i := default) (ζ := none)
                       (blockEnv := blockEnvᵢ) (w := wᵢ)
                       default cᵢ σ'ᵢ g'ᵢ A'ᵢ zᵢ o'ᵢ eᵢ heᵢ).1
                       hThetaᵢ acc hacc_ne_rᵢ
-                  · intro forkᵢ σᵢ σ₀ᵢ Aᵢ sᵢ gᵢ vᵢ iᵢ eᵢ ζᵢ blockEnvᵢ
+                  · intro forkᵢ σᵢ Aᵢ sᵢ gᵢ vᵢ iᵢ eᵢ ζᵢ blockEnvᵢ
                       txEnvᵢ wᵢ
                       aᵢ σ'ᵢ g'ᵢ A'ᵢ zᵢ o'ᵢ heᵢ hLambdaᵢ
                     exact (ih (fork := forkᵢ) (txEnv := txEnvᵢ)
-                      (σ := σᵢ) (σ₀ := σ₀ᵢ)
+                      (σ := σᵢ)
                       (A := Aᵢ) (s := sᵢ) (r := default) (g := gᵢ)
                       (v := vᵢ) (v' := default) (d := default) (i := iᵢ) (ζ := ζᵢ)
                       (blockEnv := blockEnvᵢ) (w := wᵢ)
@@ -2558,21 +2556,21 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
                     (n := n') (acc := acc)) at hXi
                 · exact hXi (by simpa [← ha] using hacc_ne_a)
                 · simpa using hn
-                · intro forkᵢ σᵢ σ₀ᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
+                · intro forkᵢ σᵢ Aᵢ sᵢ rᵢ cᵢ gᵢ vᵢ v'ᵢ dᵢ eᵢ blockEnvᵢ
                     txEnvᵢ wᵢ
                     σ'ᵢ g'ᵢ A'ᵢ zᵢ o'ᵢ heᵢ hThetaᵢ hacc_ne_r
                   exact (ih (fork := forkᵢ) (txEnv := txEnvᵢ)
-                    (σ := σᵢ) (σ₀ := σ₀ᵢ)
+                    (σ := σᵢ)
                     (A := Aᵢ) (s := sᵢ) (r := rᵢ) (g := gᵢ)
                     (v := vᵢ) (v' := v'ᵢ) (d := dᵢ) (i := default) (ζ := none)
                     (blockEnv := blockEnvᵢ) (w := wᵢ)
                     default cᵢ σ'ᵢ g'ᵢ A'ᵢ zᵢ o'ᵢ eᵢ heᵢ).1
                     hThetaᵢ acc hacc_ne_r
-                · intro forkᵢ σᵢ σ₀ᵢ Aᵢ sᵢ gᵢ vᵢ iᵢ eᵢ ζᵢ blockEnvᵢ
+                · intro forkᵢ σᵢ Aᵢ sᵢ gᵢ vᵢ iᵢ eᵢ ζᵢ blockEnvᵢ
                     txEnvᵢ wᵢ
                     aᵢ σ'ᵢ g'ᵢ A'ᵢ zᵢ o'ᵢ heᵢ hLambdaᵢ
                   exact (ih (fork := forkᵢ) (txEnv := txEnvᵢ)
-                    (σ := σᵢ) (σ₀ := σ₀ᵢ)
+                    (σ := σᵢ)
                     (A := Aᵢ) (s := sᵢ) (r := default) (g := gᵢ)
                     (v := vᵢ) (v' := default) (d := default) (i := iᵢ) (ζ := ζᵢ)
                     (blockEnv := blockEnvᵢ) (w := wᵢ)
@@ -2635,7 +2633,6 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
 
 
                             (σ := σStarCollision)
-                            (σ₀ := σ₀)
                             (g := g)
                             (A := A.addAccessedAccount acc)
                             (I :=
@@ -2651,7 +2648,7 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
 
 theorem account_changes_consistent_of_Theta :
     ∀ σ' g' A' z o' e,
-    Θ fork σ σ₀ A s r
+    Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o') →
     ∀ acc, account_changes_consistent acc σ σ'
@@ -2664,14 +2661,14 @@ theorem account_changes_consistent_of_Theta :
     exact account_change_consistent.by_own_code_from_start hTheta
   · exact (account_changes_consistent_except_owner_of_Theta_and_Lambda
       (txEnv := txEnv)
-      (σ := σ) (σ₀ := σ₀) (A := A) (s := s) (r := r)
+      (σ := σ) (A := A) (s := s) (r := r)
       (g := g) (v := v) (v' := v') (d := d) (i := default) (ζ := none)
       (blockEnv := blockEnv) (w := w)
       default (toExecute fork σ r) σ' g' A' z o' e).1 hTheta acc hacc
 
 theorem account_changes_consistent_weak_of_Theta :
     ∀ c σ' g' A' z o' e,
-    Θ fork σ σ₀ A s r c
+    Θ fork σ A s r c
         g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o') →
     ∀ acc, acc ≠ r →
@@ -2680,33 +2677,33 @@ theorem account_changes_consistent_weak_of_Theta :
   intros c σ' g' A' z o' e hTheta acc hacc_ne_r
   exact (account_changes_consistent_except_owner_of_Theta_and_Lambda
     (txEnv := txEnv)
-    (σ := σ) (σ₀ := σ₀) (A := A) (s := s) (r := r)
+    (σ := σ) (A := A) (s := s) (r := r)
     (g := g) (v := v) (v' := v') (d := d) (i := default) (ζ := none)
     (blockEnv := blockEnv) (w := w)
     default c σ' g' A' z o' e).1 hTheta acc hacc_ne_r
 
 theorem account_changes_consistent_weak_of_Lambda :
     ∀ a σ' g' A' z o' e,
-    Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+    Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
       (a, σ', g', A', z, o') →
     ∀ acc, account_changes_consistent acc σ σ'
     := by
   intros a σ' g' A' z o' e hLambda acc
   exact (account_changes_consistent_except_owner_of_Theta_and_Lambda
     (txEnv := txEnv)
-    (σ := σ) (σ₀ := σ₀) (A := A) (s := s) (r := default)
+    (σ := σ) (A := A) (s := s) (r := default)
     (g := g) (v := v) (v' := default) (d := default) (i := i) (ζ := ζ)
     (blockEnv := blockEnv) (w := w)
     a (toExecute fork σ default) σ' g' A' z o' e).2 hLambda acc
 
 theorem account_changes_consistent_weak_of_Theta_and_Lambda :
     ∀ a c σ' g' A' z o' e,
-    (Θ fork σ σ₀ A s r c
+    (Θ fork σ A s r c
         g v v' d e blockEnv txEnv w =
       (σ', g', A', z, o') →
       ∀ acc, acc ≠ r →
         account_changes_consistent acc σ σ') ∧
-    (Lambda fork σ σ₀ A s g v i  e ζ blockEnv txEnv w =
+    (Lambda fork σ A s g v i  e ζ blockEnv txEnv w =
       (a, σ', g', A', z, o') →
       ∀ acc, account_changes_consistent acc σ σ')
     := by

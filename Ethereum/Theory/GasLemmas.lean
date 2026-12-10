@@ -1134,8 +1134,8 @@ def XiResultGas :
   | .success (_, g, _) _ => g.toNat
   | .revert g _ => g.toNat
 
-theorem Xi_gas_le {σ σ₀ g A I result}
-    (h : Ξ fork σ σ₀ g A I = .ok result) :
+theorem Xi_gas_le {σ g A I result}
+    (h : Ξ fork σ g A I = .ok result) :
     XiResultGas result ≤ g.toNat := by
   unfold Ξ at h
   simp [bind, Except.bind] at h
@@ -1279,9 +1279,9 @@ lemma precompile_dispatch_gas_le (p : AccountAddress) (σ : AccountMap)
     (by change (default : UInt256).toNat ≤ g.toNat; simp)
 
 set_option maxHeartbeats 800000 in
-theorem Theta_gas_le {σ σ₀ A s r c g v v' d e blockEnv
+theorem Theta_gas_le {σ A s r c g v v' d e blockEnv
     txEnv w} :
-    (Θ fork σ σ₀ A s r c
+    (Θ fork σ A s r c
       g v v' d e blockEnv txEnv w).2.1.toNat ≤ g.toNat := by
   cases c with
   | Code code =>
@@ -1320,7 +1320,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (fork := fork)
 
         (σ := evmState.accountMap)
-        (σ₀ := evmState.σ₀)
+
         (A := callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (s := AccountAddress.ofUInt256 source)
         (r := AccountAddress.ofUInt256 recipient)
@@ -1337,7 +1337,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (w := permission)
       have hretLe :
           ((Θ (fork := fork)
-              evmState.accountMap evmState.σ₀
+              evmState.accountMap
               (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
               (AccountAddress.ofUInt256 source)
               (AccountAddress.ofUInt256 recipient)
@@ -1362,7 +1362,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (fork := fork)
 
         (σ := evmState.accountMap)
-        (σ₀ := evmState.σ₀)
+
         (A := callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (s := AccountAddress.ofUInt256 source)
         (r := AccountAddress.ofUInt256 recipient)
@@ -1379,7 +1379,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (w := permission)
       have hretLe :
           ((Θ (fork := fork)
-              evmState.accountMap evmState.σ₀
+              evmState.accountMap
               (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
               (AccountAddress.ofUInt256 source)
               (AccountAddress.ofUInt256 recipient)

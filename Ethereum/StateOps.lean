@@ -135,7 +135,7 @@ def sstore (self : State) (spos sval : UInt256) : State :=
   let Iₐ := self.executionEnv.codeOwner
   let { storage := σ_Iₐ, .. } := self.accountMap.get! Iₐ
   let v₀ :=
-    match self.σ₀.get? Iₐ with
+    match self.executionEnv.tx.σ₀.get? Iₐ with
       | none => ⟨0⟩
       | some acc => acc.storage.getD spos ⟨0⟩
   let v := σ_Iₐ.getD spos ⟨0⟩

@@ -3850,7 +3850,7 @@ theorem step_sstore : ∀ (s : State),
         else
         let Iₐ := s.executionEnv.codeOwner
         let v₀ :=
-          match s.σ₀.get? Iₐ with
+          match s.executionEnv.tx.σ₀.get? Iₐ with
           | none => ⟨0⟩
           | some acc => acc.storage.getD a ⟨0⟩
         let v := (s.accountMap.get! Iₐ).storage.getD a ⟨0⟩
@@ -4015,7 +4015,7 @@ theorem step_call : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                Θ (fork := fork) (σ := σ) (A := Astar)
                   (s := source) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4162,7 +4162,7 @@ theorem step_call' : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                Θ (fork := fork) (σ := σ) (A := Astar)
                   (s := source) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4221,7 +4221,7 @@ theorem step_callcode : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                Θ (fork := fork) (σ := σ) (A := Astar)
                   (s := source) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4362,7 +4362,7 @@ theorem step_delegatecall : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                Θ (fork := fork) (σ := σ) (A := Astar)
                   (s := source) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value') (d := i) (e := Iₑ + 1)
@@ -4499,7 +4499,7 @@ theorem step_staticcall : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
+                Θ (fork := fork) (σ := σ) (A := Astar)
                   (s := source) (r := recipient)
                   (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
@@ -4638,7 +4638,7 @@ theorem step_create : ∀ (s : State),
           else
             if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 ∧ initCode.size ≤ 49152 then
               let (a, σ', g', A', z, o) :=
-                Lambda (fork := fork) σStar createState.σ₀ createState.substate
+                Lambda (fork := fork) σStar createState.substate
                   Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                   value initCode
                   ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ none
@@ -4771,7 +4771,7 @@ theorem step_create : ∀ (s : State),
                     if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧
                         createState.executionEnv.depth < 1024 ∧ initCode.size ≤ 49152 then
                       let (a, σ', g', A', z, o) :=
-                        Lambda (fork := fork) σStar createState.σ₀ createState.substate
+                        Lambda (fork := fork) σStar createState.substate
                           Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                           value initCode
                           ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ none
@@ -4948,7 +4948,7 @@ theorem step_create2 : ∀ (s : State),
           else
             if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 ∧ initCode.size ≤ 49152 then
               let (a, σ', g', A', z, o) :=
-                Lambda (fork := fork) σStar createState.σ₀ createState.substate
+                Lambda (fork := fork) σStar createState.substate
                   Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                   value initCode
                   ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ ζ
@@ -5084,7 +5084,7 @@ theorem step_create2 : ∀ (s : State),
                     if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧
                         createState.executionEnv.depth < 1024 ∧ initCode.size ≤ 49152 then
                       let (a, σ', g', A', z, o) :=
-                        Lambda (fork := fork) σStar createState.σ₀ createState.substate
+                        Lambda (fork := fork) σStar createState.substate
                           Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
                           value initCode
                           ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ ζ

@@ -2330,16 +2330,16 @@ lemma X_revert_output_size_lt_uint256 {fuel : Nat} {validJumps : Array UInt256}
     maxReturnDataSizeByGas_lt_uint256
 
 lemma Xi_success_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
+    {σ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
     {res : AccountMap × UInt256 × Substate}
     {out : ByteArray}
-    (h : Ξ fork σ σ₀ g A I = .ok (.success res out)) :
+    (h : Ξ fork σ g A I = .ok (.success res out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   unfold Ξ at h
   simp [bind, Except.bind] at h
   cases hx : X fork (g.toNat + 1) (D_J I.code 0)
       { (default : State) with
-        accountMap := σ, σ₀ := σ₀, executionEnv := I, substate := A,
+        accountMap := σ, executionEnv := I, substate := A,
         machineState.gasAvailable := .ofUInt256 g } with
   | error e => simp [hx] at h
   | ok xres =>
@@ -2348,7 +2348,7 @@ lemma Xi_success_output_size_le_maxReturnDataSizeByGas
           have hpaid₀ :
               memoryPaidByGas
                 { (default : State) with
-                  accountMap := σ, σ₀ := σ₀, executionEnv := I, substate := A,
+                  accountMap := σ, executionEnv := I, substate := A,
                   machineState.gasAvailable := .ofUInt256 g } := by
             simp only [memoryPaidByGas, Cₘ, GasConstants.Gmemory, Cₘ.QuadraticCeofficient]
             have h0 : (default : State).machineState.activeWords.toNat = 0 := by rfl
@@ -2364,25 +2364,25 @@ lemma Xi_success_output_size_le_maxReturnDataSizeByGas
           simp [hx] at h
 
 lemma Xi_success_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
+    {σ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
     {res : AccountMap × UInt256 × Substate}
     {out : ByteArray}
-    (h : Ξ fork σ σ₀ g A I = .ok (.success res out)) :
+    (h : Ξ fork σ g A I = .ok (.success res out)) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (Xi_success_output_size_le_maxReturnDataSizeByGas h)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma Xi_revert_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
+    {σ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
     {g' : UInt256} {out : ByteArray}
-    (h : Ξ fork σ σ₀ g A I = .ok (.revert g' out)) :
+    (h : Ξ fork σ g A I = .ok (.revert g' out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   unfold Ξ at h
   simp [bind, Except.bind] at h
   cases hx : X fork (g.toNat + 1) (D_J I.code 0)
       { (default : State) with
-        accountMap := σ, σ₀ := σ₀, executionEnv := I, substate := A, machineState.gasAvailable := .ofUInt256 g } with
+        accountMap := σ, executionEnv := I, substate := A, machineState.gasAvailable := .ofUInt256 g } with
   | error e => simp [hx] at h
   | ok xres =>
       cases xres with
@@ -2392,7 +2392,7 @@ lemma Xi_revert_output_size_le_maxReturnDataSizeByGas
           have hpaid₀ :
               memoryPaidByGas
                 { (default : State) with
-                  accountMap := σ, σ₀ := σ₀, executionEnv := I, substate := A,
+                  accountMap := σ, executionEnv := I, substate := A,
                   machineState.gasAvailable := .ofUInt256 g } := by
             simp only [memoryPaidByGas, Cₘ, GasConstants.Gmemory, Cₘ.QuadraticCeofficient]
             have h0 : (default : State).machineState.activeWords.toNat = 0 := by rfl
@@ -2406,22 +2406,22 @@ lemma Xi_revert_output_size_le_maxReturnDataSizeByGas
           exact hout
 
 lemma Xi_revert_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
+    {σ : AccountMap} {g : UInt256} {A : Substate} {I : ExecutionEnv}
     {g' : UInt256} {out : ByteArray}
-    (h : Ξ fork σ σ₀ g A I = .ok (.revert g' out)) :
+    (h : Ξ fork σ g A I = .ok (.revert g' out)) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (Xi_revert_output_size_le_maxReturnDataSizeByGas h)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma Xi_tuple_match_output_size_le_maxReturnDataSizeByGas
-    (σ σ₀ : AccountMap) (g : UInt256) (A : Substate) (I : ExecutionEnv) :
-    (match Ξ fork σ σ₀ g A I with
+    (σ : AccountMap) (g : UInt256) (A : Substate) (I : ExecutionEnv) :
+    (match Ξ fork σ g A I with
       | .error _ => (∅, (⟨0⟩ : UInt256), A, ByteArray.empty)
       | .ok (.revert g' out) => (∅, g', A, out)
       | .ok (.success (σ', g', A') out) =>
           (σ', g', A', out)).2.2.2.size ≤ maxReturnDataSizeByGas := by
-  cases hxi : Ξ fork σ σ₀ g A I with
+  cases hxi : Ξ fork σ g A I with
   | error err =>
       simp [maxReturnDataSizeByGas]
   | ok xres =>
@@ -2433,21 +2433,21 @@ lemma Xi_tuple_match_output_size_le_maxReturnDataSizeByGas
           exact Xi_success_output_size_le_maxReturnDataSizeByGas hxi
 
 lemma Xi_tuple_match_output_size_lt_uint256
-    (σ σ₀ : AccountMap) (g : UInt256) (A : Substate) (I : ExecutionEnv) :
-    (match Ξ fork σ σ₀ g A I with
+    (σ : AccountMap) (g : UInt256) (A : Substate) (I : ExecutionEnv) :
+    (match Ξ fork σ g A I with
       | .error _ => (∅, (⟨0⟩ : UInt256), A, ByteArray.empty)
       | .ok (.revert g' out) => (∅, g', A, out)
       | .ok (.success (σ', g', A') out) =>
           (σ', g', A', out)).2.2.2.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (Xi_tuple_match_output_size_le_maxReturnDataSizeByGas
-      σ σ₀ g A I)
+      σ g A I)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas
     (a : AccountAddress)
-    (σ σStar σ₀ : AccountMap) (g : UInt256) (A AStar : Substate) (I : ExecutionEnv) :
-    (match Ξ fork σStar σ₀ g AStar I with
+    (σ σStar : AccountMap) (g : UInt256) (A AStar : Substate) (I : ExecutionEnv) :
+    (match Ξ fork σStar g AStar I with
       | .error _ => (a, σ, (⟨0⟩ : UInt256), {AStar with createdAccounts := A.createdAccounts}, false, ByteArray.empty)
       | .ok (.revert g' out) => (a, σ, g', {AStar with createdAccounts := A.createdAccounts}, false, out)
       | .ok (.success (σStarStar, gStarStar, AStarStar) returnedData) =>
@@ -2471,7 +2471,7 @@ lemma Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas
           let z := not F
           (a, σ', .ofNat g', A', z, ByteArray.empty)).2.2.2.2.2.size ≤
       maxReturnDataSizeByGas := by
-  cases hxi : Ξ fork σStar σ₀ g AStar I with
+  cases hxi : Ξ fork σStar g AStar I with
   | error err =>
       simp [maxReturnDataSizeByGas]
   | ok xres =>
@@ -2484,8 +2484,8 @@ lemma Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas
 
 lemma Lambda_Xi_tuple_match_output_size_lt_uint256
     (a : AccountAddress)
-    (σ σStar σ₀ : AccountMap) (g : UInt256) (A AStar : Substate) (I : ExecutionEnv) :
-    (match Ξ fork σStar σ₀ g AStar I with
+    (σ σStar : AccountMap) (g : UInt256) (A AStar : Substate) (I : ExecutionEnv) :
+    (match Ξ fork σStar g AStar I with
       | .error _ => (a, σ, (⟨0⟩ : UInt256), {AStar with createdAccounts := A.createdAccounts}, false, ByteArray.empty)
       | .ok (.revert g' out) => (a, σ, g', {AStar with createdAccounts := A.createdAccounts}, false, out)
       | .ok (.success (σStarStar, gStarStar, AStarStar) returnedData) =>
@@ -2510,16 +2510,16 @@ lemma Lambda_Xi_tuple_match_output_size_lt_uint256
           (a, σ', .ofNat g', A', z, ByteArray.empty)).2.2.2.2.2.size <
       UInt256.size := by
   have hle := Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas (fork := fork)
-    a σ σStar σ₀ g A AStar I
+    a σ σStar g A AStar I
   exact Nat.lt_of_le_of_lt hle maxReturnDataSizeByGas_lt_uint256
 
 lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
-    (σ σ₀ : AccountMap) (A : Substate) (s : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s : AccountAddress)
     (g v : UInt256) (i : ByteArray) (e : Fin 1025) (ζ : Option ByteArray)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Lambda fork σ σ₀ A
+    (Lambda fork σ A
       s g v i  e ζ blockEnv txEnv w).2.2.2.2.2.size ≤ maxReturnDataSizeByGas := by
   let n : UInt256 := (σ.get? s |>.option ⟨0⟩ (·.nonce)) - ⟨1⟩
   let lₐ := Lambda.L_A s n ζ i
@@ -2552,30 +2552,30 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
     simpa only [n, lₐ, a, AStar, existentAccount, collision, initCode, createdAccountsStar,
       newAccount, σStar, exEnv] using
       (Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas a
-        σ σStar σ₀ g A AStar exEnv))
+        σ σStar g A AStar exEnv))
 
 lemma lambda_projection_output_size_lt_uint256
-    (σ σ₀ : AccountMap) (A : Substate) (s : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s : AccountAddress)
     (g v : UInt256) (i : ByteArray) (e : Fin 1025) (ζ : Option ByteArray)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Lambda fork σ σ₀ A
+    (Lambda fork σ A
       s g v i  e ζ blockEnv txEnv w).2.2.2.2.2.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (lambda_projection_output_size_le_maxReturnDataSizeByGas
-      σ σ₀ A s g v i  e ζ blockEnv txEnv w)
+      σ A s g v i  e ζ blockEnv txEnv w)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma lambda_output_size_eq_zero_of_success
-    {σ σ₀ : AccountMap} {A : Substate} {s : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s : AccountAddress}
     {g v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {out : ByteArray}
-    (h : Lambda fork σ σ₀ A
+    (h : Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w = (a, σ', g', A', true, out)) :
     out.size = 0 := by
   unfold Lambda at h
@@ -2589,80 +2589,80 @@ lemma lambda_output_size_eq_zero_of_success
     rfl
 
 lemma lambda_output_size_le_zero_of_success
-    {σ σ₀ : AccountMap} {A : Substate} {s : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s : AccountAddress}
     {g v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {out : ByteArray}
-    (h : Lambda fork σ σ₀ A
+    (h : Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w = (a, σ', g', A', true, out)) :
     out.size ≤ 0 := by
   exact Nat.le_of_eq (lambda_output_size_eq_zero_of_success h)
 
 lemma lambda_projection_output_size_eq_zero_of_success
-    (σ σ₀ : AccountMap) (A : Substate) (s : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s : AccountAddress)
     (g v : UInt256) (i : ByteArray) (e : Fin 1025) (ζ : Option ByteArray)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool)
     (hz :
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).2.2.2.2.1 = true) :
-    (Lambda fork σ σ₀ A
+    (Lambda fork σ A
       s g v i  e ζ blockEnv txEnv w).2.2.2.2.2.size = 0 := by
   exact lambda_output_size_eq_zero_of_success
     (a :=
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).1)
     (σ' :=
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).2.1)
     (g' :=
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).2.2.1)
     (A' :=
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).2.2.2.1)
     (out :=
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).2.2.2.2.2)
     (by
       rw [← hz])
 
 lemma lambda_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {A : Substate} {s : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s : AccountAddress}
     {g v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Lambda fork σ σ₀ A
+    (h : Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w = (a, σ', g', A', z, out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   by_cases hz : z = true
   · subst z
     exact Nat.le_trans (lambda_output_size_le_zero_of_success h) (Nat.zero_le _)
   have hout : out =
-      (Lambda fork σ σ₀ A
+      (Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w).2.2.2.2.2 := by
     have hp := congrArg (fun x => x.2.2.2.2.2) h
     simpa using hp.symm
   rw [hout]
   exact lambda_projection_output_size_le_maxReturnDataSizeByGas
-    σ σ₀ A s g v i  e ζ blockEnv txEnv w
+    σ A s g v i  e ζ blockEnv txEnv w
 
 lemma lambda_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {A : Substate} {s : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s : AccountAddress}
     {g v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Lambda fork σ σ₀ A
+    (h : Lambda fork σ A
         s g v i  e ζ blockEnv txEnv w = (a, σ', g', A', z, out)) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
@@ -2670,12 +2670,12 @@ lemma lambda_output_size_lt_uint256
     maxReturnDataSizeByGas_lt_uint256
 
 lemma theta_code_projection_output_size_le_maxReturnDataSizeByGas
-    (σ σ₀ : AccountMap) (A : Substate) (s r : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r : AccountAddress)
     (code d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (ToExecute.Code code) g v v' d e blockEnv txEnv w).2.2.2.2.size ≤
       maxReturnDataSizeByGas := by
   let σ'₁ :=
@@ -2700,51 +2700,51 @@ lemma theta_code_projection_output_size_le_maxReturnDataSizeByGas
   simp only
   exact (by
     simpa only [σ'₁, σ₁, I] using
-      (Xi_tuple_match_output_size_le_maxReturnDataSizeByGas σ₁ σ₀ g A I))
+      (Xi_tuple_match_output_size_le_maxReturnDataSizeByGas σ₁ g A I))
 
 lemma theta_code_projection_output_size_lt_uint256
-    (σ σ₀ : AccountMap) (A : Substate) (s r : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r : AccountAddress)
     (code d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (ToExecute.Code code) g v v' d e blockEnv txEnv w).2.2.2.2.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (theta_code_projection_output_size_le_maxReturnDataSizeByGas
-      σ σ₀ A s r
+      σ A s r
       code d g v v' e blockEnv txEnv w)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma theta_code_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {code d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         (ToExecute.Code code) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   have hout : out =
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         (ToExecute.Code code) g v v' d e blockEnv txEnv w).2.2.2.2 := by
     have hp := congrArg (fun x => x.2.2.2.2) h
     simpa using hp.symm
   rw [hout]
   exact theta_code_projection_output_size_le_maxReturnDataSizeByGas
-    σ σ₀ A s r
+    σ A s r
     code d g v v' e blockEnv txEnv w
 
 lemma theta_code_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {code d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         (ToExecute.Code code) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out)) :
     out.size < UInt256.size := by
@@ -2753,14 +2753,14 @@ lemma theta_code_output_size_lt_uint256
     maxReturnDataSizeByGas_lt_uint256
 
 lemma theta_toExecute_nonprecompile_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (hnot : r ∉ π fork)
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out)) :
     out.size ≤ maxReturnDataSizeByGas := by
@@ -2777,14 +2777,14 @@ lemma theta_toExecute_nonprecompile_output_size_le_maxReturnDataSizeByGas
       exact theta_code_output_size_le_maxReturnDataSizeByGas h
 
 lemma theta_toExecute_nonprecompile_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (hnot : r ∉ π fork)
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out)) :
     out.size < UInt256.size := by
@@ -3178,12 +3178,12 @@ lemma precompile_dispatch_output_size_le_maxReturnDataSizeByGas_or_calldata
     (Nat.zero_le _)
 
 private lemma theta_precompiled_output_eq
-    (σ σ₀ : AccountMap) (A : Substate) (s r pc : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r pc : AccountAddress)
     (d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (.Precompiled pc) g v v' d e blockEnv txEnv w).2.2.2.2 =
       (let σ₁ := thetaValueTransferAccountMap σ s r v
        let I : ExecutionEnv :=
@@ -3196,13 +3196,13 @@ private lemma theta_precompiled_output_eq
   rfl
 
 lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata
-    {σ σ₀ : AccountMap} {A : Substate} {s r pc : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r pc : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray} :
-    Θ fork σ σ₀ A s r
+    Θ fork σ A s r
         (ToExecute.Precompiled pc) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out) →
     out.size ≤ max maxReturnDataSizeByGas d.size := by
@@ -3213,10 +3213,10 @@ lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata
         (σ', g', A', z, out)).size ≤
     max maxReturnDataSizeByGas d.size
   rw [← congrArg ByteArray.size hout]
-  change (Θ fork σ σ₀ A s r
+  change (Θ fork σ A s r
       (ToExecute.Precompiled pc) g v v' d e blockEnv txEnv w).2.2.2.2.size ≤
     max maxReturnDataSizeByGas d.size
-  rw [theta_precompiled_output_eq σ σ₀ A s r pc d g v v' e blockEnv txEnv w]
+  rw [theta_precompiled_output_eq σ A s r pc d g v v' e blockEnv txEnv w]
   let I : ExecutionEnv :=
     { codeOwner := r, source := s, weiValue := v', calldata := d,
       code := default, block := blockEnv, tx := txEnv, depth := e, perm := w}
@@ -3225,13 +3225,13 @@ lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata
   simpa [I] using hdispatch
 
 lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {A : Substate} {s r pc : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r pc : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray} :
-    Θ fork σ σ₀ A s r
+    Θ fork σ A s r
         (ToExecute.Precompiled pc) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out) →
     d.size ≤ maxReturnDataSizeByGas →
@@ -3242,13 +3242,13 @@ lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas
     (max_le le_rfl hd)
 
 lemma theta_precompiled_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {A : Substate} {s r pc : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r pc : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray} :
-    Θ fork σ σ₀ A s r
+    Θ fork σ A s r
         (ToExecute.Precompiled pc) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out) →
     d.size < UInt256.size →
@@ -3259,13 +3259,13 @@ lemma theta_precompiled_output_size_lt_uint256
     (max_lt maxReturnDataSizeByGas_lt_uint256 hd)
 
 lemma theta_output_size_le_maxReturnDataSizeByGas_or_calldata
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {c : ToExecute} {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         c g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out)) :
     out.size ≤ max maxReturnDataSizeByGas d.size := by
@@ -3278,13 +3278,13 @@ lemma theta_output_size_le_maxReturnDataSizeByGas_or_calldata
       exact theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (txEnv := txEnv) h
 
 lemma theta_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {c : ToExecute} {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         c g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out))
     (hd : d.size ≤ maxReturnDataSizeByGas) :
@@ -3296,13 +3296,13 @@ lemma theta_output_size_le_maxReturnDataSizeByGas
       exact theta_precompiled_output_size_le_maxReturnDataSizeByGas h hd
 
 lemma theta_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {c : ToExecute} {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         c g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out))
     (hd : d.size < UInt256.size) :
@@ -3312,13 +3312,13 @@ lemma theta_output_size_lt_uint256
     (max_lt maxReturnDataSizeByGas_lt_uint256 hd)
 
 lemma theta_toExecute_output_size_le_maxReturnDataSizeByGas
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out))
     (hd : d.size ≤ maxReturnDataSizeByGas) :
@@ -3326,13 +3326,13 @@ lemma theta_toExecute_output_size_le_maxReturnDataSizeByGas
   exact theta_output_size_le_maxReturnDataSizeByGas h hd
 
 lemma theta_toExecute_output_size_lt_uint256
-    {σ σ₀ : AccountMap} {A : Substate} {s r : AccountAddress}
+    {σ : AccountMap} {A : Substate} {s r : AccountAddress}
     {d : ByteArray} {g v v' : UInt256} {e : Fin 1025}
     {blockEnv : BlockEnv}
     {txEnv : TransactionEnv}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
-    (h : Θ fork σ σ₀ A s r
+    (h : Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w =
         (σ', g', A', z, out))
     (hd : d.size < UInt256.size) :
@@ -3340,83 +3340,83 @@ lemma theta_toExecute_output_size_lt_uint256
   exact theta_output_size_lt_uint256 h hd
 
 lemma theta_projection_output_size_le_maxReturnDataSizeByGas
-    (σ σ₀ : AccountMap) (A : Substate) (s r : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r : AccountAddress)
     (c : ToExecute) (d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool)
     (hd : d.size ≤ maxReturnDataSizeByGas) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.2.2.size ≤ maxReturnDataSizeByGas := by
   exact theta_output_size_le_maxReturnDataSizeByGas
     (σ' :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).1)
     (g' :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.1)
     (A' :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.1)
     (z :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.2.1)
     (out :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.2.2)
     rfl hd
 
 lemma theta_projection_output_size_lt_uint256
-    (σ σ₀ : AccountMap) (A : Substate) (s r : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r : AccountAddress)
     (c : ToExecute) (d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool)
     (hd : d.size < UInt256.size) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.2.2.size < UInt256.size := by
   exact theta_output_size_lt_uint256
     (σ' :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).1)
     (g' :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.1)
     (A' :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.1)
     (z :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.2.1)
     (out :=
-      (Θ fork σ σ₀ A s r
+      (Θ fork σ A s r
         c g v v' d e blockEnv txEnv w).2.2.2.2)
     rfl hd
 
 lemma theta_toExecute_projection_output_size_le_maxReturnDataSizeByGas
-    (σ σ₀ : AccountMap) (A : Substate) (s r : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r : AccountAddress)
     (d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool)
     (hd : d.size ≤ maxReturnDataSizeByGas) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w).2.2.2.2.size ≤
       maxReturnDataSizeByGas := by
   exact theta_projection_output_size_le_maxReturnDataSizeByGas
-    σ σ₀ A s r (toExecute fork σ r) d g v v' e blockEnv txEnv w hd
+    σ A s r (toExecute fork σ r) d g v v' e blockEnv txEnv w hd
 
 lemma theta_toExecute_projection_output_size_lt_uint256
-    (σ σ₀ : AccountMap) (A : Substate) (s r : AccountAddress)
+    (σ : AccountMap) (A : Substate) (s r : AccountAddress)
     (d : ByteArray) (g v v' : UInt256) (e : Fin 1025)
     (blockEnv : BlockEnv)
     (txEnv : TransactionEnv)
     (w : Bool)
     (hd : d.size < UInt256.size) :
-    (Θ fork σ σ₀ A s r
+    (Θ fork σ A s r
         (toExecute fork σ r) g v v' d e blockEnv txEnv w).2.2.2.2.size < UInt256.size := by
   exact theta_projection_output_size_lt_uint256
-    σ σ₀ A s r (toExecute fork σ r) d g v v' e blockEnv txEnv w hd
+    σ A s r (toExecute fork σ r) d g v v' e blockEnv txEnv w hd
 
 set_option linter.unusedSimpArgs false in
 lemma call_returnData_size_le_maxReturnDataSizeByGas
@@ -3442,7 +3442,7 @@ lemma call_returnData_size_le_maxReturnDataSizeByGas
     try
       simpa using
         (theta_projection_output_size_le_maxReturnDataSizeByGas
-          evmState.accountMap evmState.σ₀
+          evmState.accountMap
           (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
           (AccountAddress.ofUInt256 source)
           (AccountAddress.ofUInt256 recipient)
@@ -3659,7 +3659,7 @@ lemma create_returnData_size_le_maxReturnDataSizeByGas
     rw [← hstate]
     simp
     try simpa using
-      (lambda_projection_output_size_le_maxReturnDataSizeByGas _ _ _ _ _ _ _ _ _ _ _ _)
+      (lambda_projection_output_size_le_maxReturnDataSizeByGas _ _ _ _ _ _ _ _ _ _ _)
 
 set_option linter.unusedSimpArgs false in
 lemma step_create_returnData_size_le_maxReturnDataSizeByGas
