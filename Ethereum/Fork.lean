@@ -68,20 +68,77 @@ def name : Fork → String
 
 end Fork
 
-/-- A fixed fork, or a network that switches fork at a block timestamp. -/
-inductive ForkNetwork where
-  | fixed (fork : Fork)
-  | transition (before after : Fork) (timestamp : Nat)
-deriving BEq, DecidableEq, Inhabited, Repr
+/-- The activation of `fork` at the first block whose timestamp is at least `timestamp`. -/
+structure ForkActivation where
+  fork      : Fork
+  timestamp : Nat
+deriving BEq, DecidableEq, Repr
 
-namespace ForkNetwork
+/--
+The activations of a chain's forks, in order: each one is of a later fork
+than `genesis` and the activations before it, at a timestamp no earlier than
+theirs.
+-/
+def ForkActivation.Ordered (genesis : Fork) (activations : List ForkActivation) : Prop :=
+  (∀ a ∈ activations, genesis < a.fork)
+    ∧ activations.Pairwise λ a b ↦ a.fork < b.fork ∧ a.timestamp ≤ b.timestamp
 
-def activeFork : ForkNetwork → Nat → Fork
-  | .fixed fork, _ => fork
-  | .transition before after activation, timestamp =>
-      if timestamp < activation then before else after
+instance (genesis : Fork) (activations : List ForkActivation) :
+    Decidable (ForkActivation.Ordered genesis activations) :=
+  inferInstanceAs (Decidable (_ ∧ _))
 
-end ForkNetwork
+/--
+The fork history of a chain: the fork at genesis, and the forks that
+activate after it, in order.
+-/
+structure ForkSchedule where
+  genesis     : Fork
+  activations : List ForkActivation
+  ordered     : ForkActivation.Ordered genesis activations
+
+instance : Inhabited ForkSchedule := ⟨⟨.cancun, [], by simp [ForkActivation.Ordered]⟩⟩
+
+instance : Repr ForkSchedule where
+  reprPrec s _ := s!"ForkSchedule {repr s.genesis} {repr s.activations}"
+
+namespace ForkSchedule
+
+/-- The chain that has `fork` from genesis on. -/
+def single (fork : Fork) : ForkSchedule := ⟨fork, [], by simp [ForkActivation.Ordered]⟩
+
+/-- The schedule with these activations, if they are in order. -/
+def ofActivations? (genesis : Fork) (activations : List ForkActivation) : Option ForkSchedule :=
+  if h : ForkActivation.Ordered genesis activations then some ⟨genesis, activations, h⟩ else none
+
+/-- The fork of the blocks with timestamp `timestamp`: the last one activated by then. -/
+def activeFork (s : ForkSchedule) (timestamp : Nat) : Fork :=
+  s.activations.foldl (λ fork a ↦ if a.timestamp ≤ timestamp then a.fork else fork) s.genesis
+
+private theorem foldl_le {t₁ t₂ : Nat} (ht : t₁ ≤ t₂) :
+    ∀ (l : List ForkActivation) (f₁ f₂ : Fork),
+      l.Pairwise (λ a b ↦ a.fork < b.fork ∧ a.timestamp ≤ b.timestamp) →
+      (∀ a ∈ l, f₁ < a.fork) → f₁ ≤ f₂ →
+      l.foldl (λ fork a ↦ if a.timestamp ≤ t₁ then a.fork else fork) f₁
+        ≤ l.foldl (λ fork a ↦ if a.timestamp ≤ t₂ then a.fork else fork) f₂
+  | [], _, _, _, _, h => h
+  | a :: l, f₁, f₂, hl, hf₁, h => by
+    rw [List.pairwise_cons] at hl
+    have ha := hf₁ a List.mem_cons_self
+    simp only [List.foldl_cons]
+    apply foldl_le ht l _ _ hl.2
+    · split
+      · exact λ b hb ↦ (hl.1 b hb).1
+      · exact λ b hb ↦ hf₁ b (List.mem_cons_of_mem _ hb)
+    · simp only [Fork.le_def] at h ⊢
+      have ha' : f₁.rank < a.fork.rank := ha
+      split <;> split <;> omega
+
+/-- A later block never has an earlier fork. -/
+theorem activeFork_mono (s : ForkSchedule) {t₁ t₂ : Nat} (ht : t₁ ≤ t₂) :
+    s.activeFork t₁ ≤ s.activeFork t₂ :=
+  foldl_le ht s.activations s.genesis s.genesis s.ordered.2 s.ordered.1 (Fork.le_def.mpr (Nat.le_refl _))
+
+end ForkSchedule
 
 def GAS_PER_BLOB : Nat := 2 ^ 17
 
@@ -208,16 +265,16 @@ theorem eip7823_of_eip7883 {fork : Fork} (h : fork.spec.eip7883 = true) :
 
 end Fork
 
-/-- Chain configuration: the fork schedule and the chain id. -/
+/-- Chain configuration: the fork history and the chain id. -/
 structure ChainConfig where
-  network : ForkNetwork
+  forks   : ForkSchedule
   chainId : Nat := 1
-deriving BEq, Inhabited, Repr
+deriving Inhabited, Repr
 
 namespace ChainConfig
 
 def activeFork (config : ChainConfig) (timestamp : Nat) : Fork :=
-  config.network.activeFork timestamp
+  config.forks.activeFork timestamp
 
 end ChainConfig
 

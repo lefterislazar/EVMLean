@@ -19,17 +19,18 @@ open Lean (Json)
 def parseFork? (s : String) : Option Fork := Fork.all.find? (·.name == s)
 
 /--
-The network named `s` in a fixture: a fork, such as `Prague`, or a transition
-between forks at timestamp 15000, such as `PragueToOsakaAtTime15k`.
+The fork history of the network named `s` in a fixture: a fork, such as
+`Prague`, from genesis on, or a transition between forks at timestamp 15000,
+such as `PragueToOsakaAtTime15k`.
 -/
-def parseNetwork? (s : String) : Option ForkNetwork :=
+def parseNetwork? (s : String) : Option ForkSchedule :=
   match parseFork? s with
-  | some fork => some (.fixed fork)
+  | some fork => some (.single fork)
   | none => Id.run do
     for before in Fork.all do
       for after in Fork.all do
         if s == before.name ++ "To" ++ after.name ++ "AtTime15k" then
-          return some (.transition before after 15000)
+          return ForkSchedule.ofActivations? before [⟨after, 15000⟩]
     return none
 
 /--
@@ -38,7 +39,7 @@ The chain configuration of a fixture with the network `networkName` and the
 of each fork, so a fixture whose `config` disagrees is rejected.
 -/
 def chainConfig (networkName : String) (config : Json) : Except String ChainConfig := do
-  let some network := parseNetwork? networkName
+  let some forks := parseNetwork? networkName
     | throw s!"unsupported network: {networkName}"
   let chainId ←
     match config.getObjVal? "chainid" with
@@ -56,7 +57,7 @@ def chainConfig (networkName : String) (config : Json) : Except String ChainConf
       }
       if schedule ≠ fork.spec.blobSchedule then
         throw s!"blob schedule of {fork.name} differs from the model"
-  pure { network, chainId }
+  pure { forks, chainId }
 
 end Conform
 
