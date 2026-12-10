@@ -2,6 +2,7 @@ import Mathlib.Data.Finset.Basic
 
 import Ethereum.RLPDecode
 import Ethereum.State.BlockHeader
+import Ethereum.State.ExecutionEnv
 import Ethereum.State.Transaction
 import Ethereum.State.Withdrawal
 
@@ -116,15 +117,6 @@ def push
   ⟨chain.blocks.push ⟨hash, header, σ, recentHashes⟩⟩
 
 end BlockChain
-
-/--
-What the execution of a block depends on, other than the state and the fork:
-its header and the hashes of its most recent ancestors (at most 256, oldest
-first and the parent last), for `BLOCKHASH`.
--/
-structure BlockEnv where
-  header      : BlockHeader
-  blockHashes : Array UInt256
 
 /--
 What the execution of a block's body accumulates, for its validation against

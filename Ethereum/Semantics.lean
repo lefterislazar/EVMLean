@@ -193,21 +193,17 @@ def call
         if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
             Θ
               (σ  := σ)                                     -- σ in  Θ(σ, ..)
-              (σ₀ := evmState.σ₀)
               (A  := A')                                    -- A* in Θ(.., A*, ..)
               (s  := source)
-              (o  := evmState.executionEnv.sender)          -- Iₒ in Θ(.., Iₒ, ..)
               (r  := recipient)                             -- t in Θ(.., t, ..)
               (c  := toExecute fork σ t)
               (g  := .ofNat callgas)
-              (p  := .ofNat evmState.executionEnv.gasPrice) -- Iₚ in Θ(.., Iₚ, ..)
               (v  := value)
               (v' := value')
               (d  := i)
               (e  := Iₑ + 1)
-              (H := evmState.executionEnv.header)
-              (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
-              (blockHashes := evmState.executionEnv.blockHashes)
+              (blockEnv := evmState.executionEnv.block)     -- I_H
+              (txEnv := evmState.executionEnv.tx)           -- Iₒ and Iₚ
               (w  := permission)                            -- I_w in Θ(.., I_W)
         else
           -- otherwise (σ, CCALLGAS(σ, μ, A), A, 0, ())
@@ -253,7 +249,6 @@ def create
   let i := evmState.machineState.memory.readWithPadding offset.toNat size.toNat
   let I := evmState.executionEnv
   let Iₐ := I.codeOwner
-  let Iₒ := I.sender
   let Iₑ := I.depth
   let σ := evmState.accountMap
   let σ_Iₐ : Account := σ.get? Iₐ |>.getD default
@@ -266,19 +261,15 @@ def create
       let Λ :=
         Lambda
           σStar
-          evmState.σ₀
           evmState.substate
           Iₐ
-          Iₒ
           (.ofNat <| L evmState.machineState.gasAvailable.toNat)
-          (.ofNat I.gasPrice)
           value
           i
           ⟨Iₑ.val + 1, Nat.succ_lt_succ hDepth.2.1⟩
           salt
-          I.header
-          I.blobVersionedHashes
-          I.blockHashes
+          I.block
+          I.tx
           I.perm
       match Λ with
         | (a, σ', g', A', z, o) =>
@@ -457,7 +448,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
       | .BALANCE =>
         unaryStateOp Ethereum.State.balance evmStateCharged
       | .ORIGIN =>
-        executionEnvOp (.ofNat ∘ Fin.val ∘ ExecutionEnv.sender) evmStateCharged
+        executionEnvOp (λ I ↦ .ofNat I.tx.origin.val) evmStateCharged
       | .CALLER =>
         executionEnvOp (.ofNat ∘ Fin.val ∘ ExecutionEnv.source) evmStateCharged
       | .CALLVALUE =>
@@ -473,7 +464,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
       | .CODECOPY =>
         ternaryCopyOp codeCopy evmStateCharged
       | .GASPRICE =>
-        executionEnvOp (.ofNat ∘ ExecutionEnv.gasPrice) evmStateCharged
+        executionEnvOp (λ I ↦ .ofNat I.tx.gasPrice) evmStateCharged
       | .EXTCODESIZE =>
         unaryStateOp Ethereum.State.extCodeSize evmStateCharged
       | .EXTCODECOPY =>
@@ -508,7 +499,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
           | some ⟨ s , _ ⟩ => .ok <| evmStateCharged.replaceStackAndIncrPC s
           | _ => .error .StackUnderflow
 
-      | .MLOAD => 
+      | .MLOAD =>
         match evmStateCharged.machineState.stack.pop with
           | some ⟨ s , μ₀ ⟩ => Id.run do
             let (v, mState') := evmStateCharged.machineState.mload μ₀
@@ -635,7 +626,7 @@ def step (gasCost : ℕ) (instr : Operation × Option (UInt256 × Nat))
               let newPc := if μ₁ != ⟨0⟩ then μ₀ else evmStateCharged.machineState.pc + ⟨1⟩
               .ok <| {evmStateCharged with machineState.pc := newPc, machineState.stack := stack}
             | _ => .error .StackUnderflow
-      | .PC => 
+      | .PC =>
           .ok <| evmStateCharged.replaceStackAndIncrPC (evmStateCharged.machineState.stack.push evmStateCharged.machineState.pc)
       | .JUMPDEST => .ok <| evmStateCharged.incrPC
       | .DUP1 => dup 1 evmStateCharged
@@ -801,7 +792,6 @@ def X (fuel : ℕ) (validJumps : Array UInt256) (evmState : State)
 -/
 def Ξ -- Type `Ξ` using `\GX` or `\Xi`
   (σ : AccountMap)
-  (σ₀ : AccountMap)
   (g : UInt256)
   (A : Substate)
   (I : ExecutionEnv)
@@ -814,7 +804,6 @@ def Ξ -- Type `Ξ` using `\GX` or `\Xi`
       let freshEvmState : State :=
         { defState with
             accountMap := σ
-            σ₀ := σ₀
             executionEnv := I
             substate := A
             machineState.gasAvailable := .ofUInt256 g
@@ -833,19 +822,15 @@ def Ξ -- Type `Ξ` using `\GX` or `\Xi`
 
 def Lambda
   (σ : AccountMap)
-  (σ₀ : AccountMap)
   (A : Substate)
   (s : AccountAddress)   -- sender
-  (o : AccountAddress)   -- original transactor
   (g : UInt256)          -- available gas
-  (p : UInt256)          -- gas price
   (v : UInt256)          -- endowment
   (i : ByteArray)        -- the initialisation EVM code
   (e : Fin 1025)          -- depth of the message-call/contract-creation stack
   (ζ : Option ByteArray) -- the salt (92)
-  (H : BlockHeader)      -- "I_H has no special treatment and is determined from the blockchain"
-  (blobVersionedHashes : List ByteArray)
-  (blockHashes : Array UInt256)
+  (blockEnv : BlockEnv)  -- the block, with I_H
+  (txEnv : TransactionEnv) -- the transaction, with the original transactor o and the gas price p
   (w : Bool)             -- permission to make modifications to the state
   :
   ( AccountAddress
@@ -904,19 +889,16 @@ def Lambda
   -- I
   let exEnv : ExecutionEnv :=
     { codeOwner := a
-    , sender    := o
     , source    := s
     , weiValue  := v
     , calldata := default
     , code      := i
-    , gasPrice  := p.toNat
-    , header    := H
     , depth     := e
     , perm      := w
-    , blobVersionedHashes := blobVersionedHashes
-    , blockHashes := blockHashes
+    , block     := blockEnv
+    , tx        := txEnv
     }
-  match Ξ σStar σ₀ g AStar exEnv with
+  match Ξ σStar g AStar exEnv with
     | .error _ =>
       -- if e == .OutOfFuel then throw .OutOfFuel
       (a, σ, ⟨0⟩, {AStar with createdAccounts := A.createdAccounts}, false, .empty)
@@ -982,15 +964,15 @@ Message cal
 `σ`  - evm state
 `A`  - accrued substate
 `s`  - sender
-`o`  - transaction originator
 `r`  - recipient
 `c`  - the account whose code is to be called, usually the same as `r`
 `g`  - available gas
-`p`  - effective gas price
 `v`  - value
 `v'` - value in the execution context
 `d`  - input data of the call
 `e`  - depth of the message-call / contract-creation stack
+`blockEnv` - the block, with the header `H`
+`txEnv` - the transaction, with its originator `o` and effective gas price `p`
 `w`  - permissions to make modifications to the stack
 `fork` - the active fork
 
@@ -999,21 +981,17 @@ NB - This is implemented using the 'boolean' fragment with ==, <=, ||, etc.
 -/
 def Θ
       (σ  : AccountMap)
-      (σ₀  : AccountMap)
       (A  : Substate)
       (s  : AccountAddress)
-      (o  : AccountAddress)
       (r  : AccountAddress)
       (c  : ToExecute)
       (g  : UInt256)
-      (p  : UInt256)
       (v  : UInt256)
       (v' : UInt256)
       (d  : ByteArray)
       (e  : Fin 1025)
-      (H : BlockHeader)
-      (blobVersionedHashes : List ByteArray)
-      (blockHashes : Array UInt256)
+      (blockEnv : BlockEnv)
+      (txEnv : TransactionEnv)
       (w  : Bool)
         :
       (AccountMap × UInt256 × Substate × Bool × ByteArray)
@@ -1040,8 +1018,6 @@ def Θ
   let I : ExecutionEnv :=
     {
       codeOwner := r        -- Equation (132)
-      sender    := o        -- Equation (133)
-      gasPrice  := p.toNat  -- Equation (134)
       calldata := d        -- Equation (135)
       source    := s        -- Equation (136)
       weiValue  := v'       -- Equation (137)
@@ -1052,9 +1028,8 @@ def Θ
         match c with
           | ToExecute.Precompiled _ => default
           | ToExecute.Code code => code
-      header    := H
-      blobVersionedHashes := blobVersionedHashes
-      blockHashes := blockHashes
+      block     := blockEnv
+      tx        := txEnv    -- Equations (133) and (134)
     }
 
   -- Equation (131)
@@ -1064,7 +1039,7 @@ def Θ
       | ToExecute.Precompiled p =>
         Ξ_PRECOMPILE fork p σ₁ g A I
       | ToExecute.Code _ =>
-        match Ξ σ₁ σ₀ g A I with
+        match Ξ σ₁ g A I with
           | .error _ =>
             -- Cannot techically happen
             -- if e == .OutOfFuel then throw .OutOfFuel
@@ -1157,13 +1132,12 @@ combines the two.
 def Υ
   (fork : Fork)
   (σ : AccountMap)
-  (H_f : ℕ)
-  (H : BlockHeader)
-  (blockHashes : Array UInt256)
+  (blockEnv : BlockEnv)
   (T : Transaction)
   (S_T : AccountAddress)
   : Except EVM.Exception (AccountMap × Substate × Bool × UInt256)
 := do
+  let H_f := blockEnv.baseFeePerGas
   let g₀ : ℕ := EVM.intrinsicGas fork T
   -- "here can be no invalid transactions from this point"
   let senderAccount := (σ.get? S_T).get!
@@ -1187,7 +1161,7 @@ def Υ
           the sender balance before transaction execution and burned, and is not
           refunded in case of transaction failure."
         -/
-        balance := senderAccount.balance - T.base.gasLimit * p - .ofNat (calcBlobFee fork H T)  -- (74)
+        balance := senderAccount.balance - T.base.gasLimit * p - .ofNat (calcBlobFee fork blockEnv.excessBlobGas T)  -- (74)
         nonce := senderAccount.nonce + ⟨1⟩ -- (75)
     }
   -- The checkpoint state (73)
@@ -1195,7 +1169,7 @@ def Υ
   -- EIP-7702 (Prague): authorizations are applied after the sender's nonce
   -- increment and persist even when execution fails.
   let (σ₀, authorities, authRefund) :=
-    if fork.spec.eip7702 then applyAuthorizations chainId T.authorizationList σ₀
+    if fork.spec.eip7702 then applyAuthorizations blockEnv.chainId T.authorizationList σ₀
     else (σ₀, ∅, 0)
   let accessList := T.getAccessList
   let AStar_K : List (AccountAddress × UInt256) := do -- (78)
@@ -1204,7 +1178,7 @@ def Υ
     pure (Eₐ, eₛ)
   let a := -- (80)
     (A0 fork).accessedAccounts.insert S_T
-      |>.insert H.beneficiary
+      |>.insert blockEnv.coinbase
       |>.union <| Batteries.RBSet.ofList (accessList.map Prod.fst) compare
   let a := a.union authorities
   -- (81)
@@ -1224,6 +1198,8 @@ def Υ
         accessedAccounts := AStarₐ
         accessedStorageKeys := Batteries.RBSet.ofList AStar_K Substate.storageKeysCmp
         refundBalance := .ofNat authRefund }
+  let txEnv : TransactionEnv :=
+    { origin := S_T, gasPrice := p.toNat, σ₀, blobVersionedHashes := T.blobVersionedHashes }
   let (/- provisional state -/ σ_P, g', A, z) ← -- (76)
     match T.base.recipient with
       | none => do
@@ -1231,19 +1207,15 @@ def Υ
           Lambda
             fork
             σ₀
-            σ₀
             AStar
             S_T
-            S_T
             g
-            p
             T.base.value
             T.base.data
             0
             none
-            H
-            T.blobVersionedHashes
-            blockHashes
+            blockEnv
+            txEnv
             true
         with
           | (_, σ_P, g', A, z, _) => pure (σ_P, g', A, z)
@@ -1252,21 +1224,17 @@ def Υ
         match
           Θ fork
             σ₀
-            σ₀
             AStar
-            S_T
             S_T
             t
             (toExecute fork σ₀ t)
             g
-            p
             T.base.value
             T.base.value
             T.base.data
             0
-            H
-            T.blobVersionedHashes
-            blockHashes
+            blockEnv
+            txEnv
             true
         with
           | (σ_P, g',  A, z, _) => pure (σ_P, g', A, z)
@@ -1283,7 +1251,7 @@ def Υ
   let beneficiaryFee := (T.base.gasLimit - gStar) * f
   let σStar' :=
     if beneficiaryFee != UInt256.ofNat 0 then
-      σStar.increaseBalance H.beneficiary beneficiaryFee
+      σStar.increaseBalance blockEnv.coinbase beneficiaryFee
     else σStar
   let σ' := A.selfDestructSet.1.foldl Std.ExtTreeMap.erase σStar' -- (87)
   let deadAccounts := A.touchedAccounts.filter (State.dead σStar' ·)

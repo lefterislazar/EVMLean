@@ -1134,8 +1134,8 @@ def XiResultGas :
   | .success (_, g, _) _ => g.toNat
   | .revert g _ => g.toNat
 
-theorem Xi_gas_le {σ σ₀ g A I result}
-    (h : Ξ fork σ σ₀ g A I = .ok result) :
+theorem Xi_gas_le {σ g A I result}
+    (h : Ξ fork σ g A I = .ok result) :
     XiResultGas result ≤ g.toNat := by
   unfold Ξ at h
   simp [bind, Except.bind] at h
@@ -1279,10 +1279,10 @@ lemma precompile_dispatch_gas_le (p : AccountAddress) (σ : AccountMap)
     (by change (default : UInt256).toNat ≤ g.toNat; simp)
 
 set_option maxHeartbeats 800000 in
-theorem Theta_gas_le {σ σ₀ A s o r c g p v v' d e H
-    blobVersionedHashes blockHashes w} :
-    (Θ fork σ σ₀ A s o r c
-      g p v v' d e H blobVersionedHashes blockHashes w).2.1.toNat ≤ g.toNat := by
+theorem Theta_gas_le {σ A s r c g v v' d e blockEnv
+    txEnv w} :
+    (Θ fork σ A s r c
+      g v v' d e blockEnv txEnv w).2.1.toNat ≤ g.toNat := by
   cases c with
   | Code code =>
       unfold Θ
@@ -1318,39 +1318,36 @@ lemma call_gas_decreases {gasCost : Nat}
       simp
       have htheta := Theta_gas_le
         (fork := fork)
-        (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
 
-        (blockHashes := evmState.executionEnv.blockHashes)
         (σ := evmState.accountMap)
-        (σ₀ := evmState.σ₀)
+
         (A := callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (s := AccountAddress.ofUInt256 source)
-        (o := evmState.executionEnv.sender)
         (r := AccountAddress.ofUInt256 recipient)
         (c := toExecute fork evmState.accountMap (AccountAddress.ofUInt256 t))
         (g := UInt256.ofNat
           (Ccallgas fork (AccountAddress.ofUInt256 t) (AccountAddress.ofUInt256 recipient)
             value gas evmState.accountMap evmState.machineState evmState.substate))
-        (p := UInt256.ofNat evmState.executionEnv.gasPrice)
+
         (v := value)
         (v' := value')
         (d := evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
         (e := evmState.executionEnv.depth + 1)
-        (H := evmState.executionEnv.header)
+        (blockEnv := evmState.executionEnv.block) (txEnv := evmState.executionEnv.tx)
         (w := permission)
       have hretLe :
-          ((Θ (fork := fork) (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes) (blockHashes := evmState.executionEnv.blockHashes)
-              evmState.accountMap evmState.σ₀
+          ((Θ (fork := fork)
+              evmState.accountMap
               (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
-              (AccountAddress.ofUInt256 source) evmState.executionEnv.sender
+              (AccountAddress.ofUInt256 source)
               (AccountAddress.ofUInt256 recipient)
               (toExecute fork evmState.accountMap (AccountAddress.ofUInt256 t))
               (UInt256.ofNat
                 (Ccallgas fork (AccountAddress.ofUInt256 t) (AccountAddress.ofUInt256 recipient)
                   value gas evmState.accountMap evmState.machineState evmState.substate))
-              (UInt256.ofNat evmState.executionEnv.gasPrice) value value'
+              value value'
               (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
-              (evmState.executionEnv.depth + 1) evmState.executionEnv.header permission).2.1.toNat) ≤
+              (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx permission).2.1.toNat) ≤
             Ccallgas fork (AccountAddress.ofUInt256 t) (AccountAddress.ofUInt256 recipient)
               value gas evmState.accountMap evmState.machineState evmState.substate := by
         exact Nat.le_trans htheta
@@ -1363,39 +1360,36 @@ lemma call_gas_decreases {gasCost : Nat}
       simp
       have htheta := Theta_gas_le
         (fork := fork)
-        (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
 
-        (blockHashes := evmState.executionEnv.blockHashes)
         (σ := evmState.accountMap)
-        (σ₀ := evmState.σ₀)
+
         (A := callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
         (s := AccountAddress.ofUInt256 source)
-        (o := evmState.executionEnv.sender)
         (r := AccountAddress.ofUInt256 recipient)
         (c := toExecute fork evmState.accountMap (AccountAddress.ofUInt256 t))
         (g := UInt256.ofNat
           (Ccallgas fork (AccountAddress.ofUInt256 t) (AccountAddress.ofUInt256 recipient)
             value gas evmState.accountMap evmState.machineState evmState.substate))
-        (p := UInt256.ofNat evmState.executionEnv.gasPrice)
+
         (v := value)
         (v' := value')
         (d := evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
         (e := evmState.executionEnv.depth + 1)
-        (H := evmState.executionEnv.header)
+        (blockEnv := evmState.executionEnv.block) (txEnv := evmState.executionEnv.tx)
         (w := permission)
       have hretLe :
-          ((Θ (fork := fork) (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes) (blockHashes := evmState.executionEnv.blockHashes)
-              evmState.accountMap evmState.σ₀
+          ((Θ (fork := fork)
+              evmState.accountMap
               (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
-              (AccountAddress.ofUInt256 source) evmState.executionEnv.sender
+              (AccountAddress.ofUInt256 source)
               (AccountAddress.ofUInt256 recipient)
               (toExecute fork evmState.accountMap (AccountAddress.ofUInt256 t))
               (UInt256.ofNat
                 (Ccallgas fork (AccountAddress.ofUInt256 t) (AccountAddress.ofUInt256 recipient)
                   value gas evmState.accountMap evmState.machineState evmState.substate))
-              (UInt256.ofNat evmState.executionEnv.gasPrice) value value'
+              value value'
               (evmState.machineState.memory.readWithPadding inOffset.toNat inSize.toNat)
-              (evmState.executionEnv.depth + 1) evmState.executionEnv.header permission).2.1.toNat) ≤
+              (evmState.executionEnv.depth + 1) evmState.executionEnv.block evmState.executionEnv.tx permission).2.1.toNat) ≤
             Ccallgas fork (AccountAddress.ofUInt256 t) (AccountAddress.ofUInt256 recipient)
               value gas evmState.accountMap evmState.machineState evmState.substate := by
         exact Nat.le_trans htheta

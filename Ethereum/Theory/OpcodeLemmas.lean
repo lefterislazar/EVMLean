@@ -1564,7 +1564,7 @@ theorem step_origin : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.sender.val :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.tx.origin.val :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -1749,7 +1749,7 @@ theorem step_gasprice : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.gasPrice :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.tx.gasPrice :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -1823,7 +1823,7 @@ theorem step_coinbase : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.header.beneficiary.val :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.block.coinbase.val :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -1860,7 +1860,7 @@ theorem step_timestamp : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.header.timestamp :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.block.time :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -1897,7 +1897,7 @@ theorem step_number : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.header.number :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.block.number :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -1934,7 +1934,7 @@ theorem step_prevrandao : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := s.executionEnv.header.prevRandao :: s.machineState.stack,
+                machineState.stack := s.executionEnv.block.prevRandao :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -1971,7 +1971,7 @@ theorem step_gaslimit : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.header.gasLimit :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.block.blockGasLimit :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -2008,7 +2008,7 @@ theorem step_chainid : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat Ethereum.chainId :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.block.chainId :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -2045,7 +2045,7 @@ theorem step_basefee : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat s.executionEnv.header.baseFeePerGas :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat s.executionEnv.block.baseFeePerGas :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -2082,7 +2082,7 @@ theorem step_blobbasefee : ∀ (s : State),
       if s.machineState.stack.length - 0 + 1 > 1024 then .error .StackOverflow
       else
       .ok ({s with
-                machineState.stack := UInt256.ofNat (s.executionEnv.header.getBlobGasprice fork) :: s.machineState.stack,
+                machineState.stack := UInt256.ofNat (s.executionEnv.block.blobGasPrice fork) :: s.machineState.stack,
                 machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gbase
                 machineState.pc := s.machineState.pc + ⟨1⟩
                 machineState.execLength := s.machineState.execLength + 1
@@ -2173,10 +2173,10 @@ theorem step_blockhash : ∀ (s : State),
         else
         .ok ({s with
                   machineState.stack :=
-                    (if s.executionEnv.header.number ≤ a.toNat || a.toNat + 256 < s.executionEnv.header.number then
+                    (if s.executionEnv.block.number ≤ a.toNat || a.toNat + 256 < s.executionEnv.block.number then
                       ⟨0⟩
                     else
-                      s.executionEnv.blockHashes.getD (s.executionEnv.blockHashes.size - (s.executionEnv.header.number - a.toNat)) ⟨0⟩) :: t,
+                      s.executionEnv.block.blockHashes.getD (s.executionEnv.block.blockHashes.size - (s.executionEnv.block.number - a.toNat)) ⟨0⟩) :: t,
                   machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.Gblockhash
                   machineState.pc := s.machineState.pc + ⟨1⟩
                   machineState.execLength := s.machineState.execLength + 1
@@ -2221,7 +2221,7 @@ theorem step_blobhash : ∀ (s : State),
         else
         .ok ({s with
                   machineState.stack :=
-                    (s.executionEnv.blobVersionedHashes[a.toNat]?.option ⟨0⟩
+                    (s.executionEnv.tx.blobVersionedHashes[a.toNat]?.option ⟨0⟩
                       (.ofNat ∘ fromByteArrayBigEndian)) :: t,
                   machineState.gasAvailable := s.machineState.gasAvailable.subNat GasConstants.HASH_OPCODE_GAS
                   machineState.pc := s.machineState.pc + ⟨1⟩
@@ -3850,7 +3850,7 @@ theorem step_sstore : ∀ (s : State),
         else
         let Iₐ := s.executionEnv.codeOwner
         let v₀ :=
-          match s.σ₀.get? Iₐ with
+          match s.executionEnv.tx.σ₀.get? Iₐ with
           | none => ⟨0⟩
           | some acc => acc.storage.getD a ⟨0⟩
         let v := (s.accountMap.get! Iₐ).storage.getD a ⟨0⟩
@@ -4015,12 +4015,11 @@ theorem step_call : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
-                  (s := source) (o := s.executionEnv.sender) (r := recipient)
-                  (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
+                Θ (fork := fork) (σ := σ) (A := Astar)
+                  (s := source) (r := recipient)
+                  (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
-                  (H := s.executionEnv.header) (w := s.executionEnv.perm)
+                  (blockEnv := s.executionEnv.block) (txEnv := s.executionEnv.tx) (w := s.executionEnv.perm)
               else
                 (s.accountMap, .ofNat callgas, Astar, false, .empty)
             let n : UInt256 := min outSize (.ofNat o.size)
@@ -4163,12 +4162,11 @@ theorem step_call' : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
-                  (s := source) (o := s.executionEnv.sender) (r := recipient)
-                  (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
+                Θ (fork := fork) (σ := σ) (A := Astar)
+                  (s := source) (r := recipient)
+                  (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
-                  (H := s.executionEnv.header) (w := s.executionEnv.perm)
+                  (blockEnv := s.executionEnv.block) (txEnv := s.executionEnv.tx) (w := s.executionEnv.perm)
               else
                 (s.accountMap, .ofNat callgas, Astar, false, .empty)
             let n : UInt256 := min outSize (.ofNat o.size)
@@ -4223,12 +4221,11 @@ theorem step_callcode : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
-                  (s := source) (o := s.executionEnv.sender) (r := recipient)
-                  (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
+                Θ (fork := fork) (σ := σ) (A := Astar)
+                  (s := source) (r := recipient)
+                  (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
-                  (H := s.executionEnv.header) (w := s.executionEnv.perm)
+                  (blockEnv := s.executionEnv.block) (txEnv := s.executionEnv.tx) (w := s.executionEnv.perm)
               else
                 (s.accountMap, .ofNat callgas, Astar, false, .empty)
             let n : UInt256 := min outSize (.ofNat o.size)
@@ -4365,12 +4362,11 @@ theorem step_delegatecall : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
-                  (s := source) (o := s.executionEnv.sender) (r := recipient)
-                  (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
+                Θ (fork := fork) (σ := σ) (A := Astar)
+                  (s := source) (r := recipient)
+                  (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value') (d := i) (e := Iₑ + 1)
-                  (H := s.executionEnv.header) (w := s.executionEnv.perm)
+                  (blockEnv := s.executionEnv.block) (txEnv := s.executionEnv.tx) (w := s.executionEnv.perm)
               else
                 (s.accountMap, .ofNat callgas, Astar, false, .empty)
             let n : UInt256 := min outSize (.ofNat o.size)
@@ -4503,12 +4499,11 @@ theorem step_staticcall : ∀ (s : State),
             let Astar := callSubstate fork σ tAddr s.substate
             let (σ', g', A', z, o) :=
               if value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 then
-                Θ (fork := fork) (blobVersionedHashes := s.executionEnv.blobVersionedHashes)
-                  (blockHashes := s.executionEnv.blockHashes) (σ := σ) (σ₀ := s.σ₀) (A := Astar)
-                  (s := source) (o := s.executionEnv.sender) (r := recipient)
-                  (c := toExecute fork σ tAddr) (g := .ofNat callgas) (p := .ofNat s.executionEnv.gasPrice)
+                Θ (fork := fork) (σ := σ) (A := Astar)
+                  (s := source) (r := recipient)
+                  (c := toExecute fork σ tAddr) (g := .ofNat callgas)
                   (v := value) (v' := value) (d := i) (e := Iₑ + 1)
-                  (H := s.executionEnv.header) (w := false)
+                  (blockEnv := s.executionEnv.block) (txEnv := s.executionEnv.tx) (w := false)
               else
                 (s.accountMap, .ofNat callgas, Astar, false, .empty)
             let n : UInt256 := min outSize (.ofNat o.size)
@@ -4633,7 +4628,6 @@ theorem step_create : ∀ (s : State),
             machineState.execLength := s.machineState.execLength + 1}
         let initCode := createState.machineState.memory.readWithPadding offset.toNat size.toNat
         let Iₐ := createState.executionEnv.codeOwner
-        let Iₒ := createState.executionEnv.sender
         let Iₑ := createState.executionEnv.depth
         let σ := createState.accountMap
         let σ_Iₐ : Account := σ.get? Iₐ |>.getD default
@@ -4644,11 +4638,11 @@ theorem step_create : ∀ (s : State),
           else
             if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 ∧ initCode.size ≤ 49152 then
               let (a, σ', g', A', z, o) :=
-                Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
-                  Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
-                  (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
+                Lambda (fork := fork) σStar createState.substate
+                  Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
+                  value initCode
                   ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ none
-                  createState.executionEnv.header createState.executionEnv.perm
+                  createState.executionEnv.block createState.executionEnv.tx createState.executionEnv.perm
               (a, {createState with accountMap := σ', substate := A'}, g', z, o)
             else
               (0, createState, UInt256.ofNat (L createState.machineState.gasAvailable.toNat), false, ByteArray.empty)
@@ -4767,7 +4761,6 @@ theorem step_create : ∀ (s : State),
                 unfold step create
                 let initCode := createState.machineState.memory.readWithPadding offset.toNat size.toNat
                 let Iₐ := createState.executionEnv.codeOwner
-                let Iₒ := createState.executionEnv.sender
                 let σ := createState.accountMap
                 let σ_Iₐ : Account := σ.get? Iₐ |>.getD default
                 let σStar := σ.insert Iₐ {σ_Iₐ with nonce := σ_Iₐ.nonce + ⟨1⟩}
@@ -4778,11 +4771,11 @@ theorem step_create : ∀ (s : State),
                     if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧
                         createState.executionEnv.depth < 1024 ∧ initCode.size ≤ 49152 then
                       let (a, σ', g', A', z, o) :=
-                        Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
-                          Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
-                          (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
+                        Lambda (fork := fork) σStar createState.substate
+                          Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
+                          value initCode
                           ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ none
-                          createState.executionEnv.header createState.executionEnv.perm
+                          createState.executionEnv.block createState.executionEnv.tx createState.executionEnv.perm
                       (a, {createState with accountMap := σ', substate := A'}, g', z, o)
                     else
                       (0, createState, UInt256.ofNat (L createState.machineState.gasAvailable.toNat), false, ByteArray.empty)
@@ -4799,23 +4792,23 @@ theorem step_create : ∀ (s : State),
                   ·
                     have hrefund_expanded := hrefund
                     simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, initCode, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                      createState, initCode, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                       hnonce, hnonce_expanded, hperm_true] at hrefund_expanded
                     simp [Id.run, Stack.pop3, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                       bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                       memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, Iₒ, σ, σ_Iₐ,
+                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, σ, σ_Iₐ,
                       σStar, createResult, g', hnonce, hnonce_expanded, hrefund, hrefund_expanded]
                   ·
                     have hrefund_expanded := hrefund
                     simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, initCode, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                      createState, initCode, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                       hnonce, hnonce_expanded, hperm_true] at hrefund_expanded
                     have hrefund_expanded_not := not_lt.mpr hrefund_expanded
                     simp [Id.run, Stack.pop3, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                       bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                       memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, Iₒ, σ, σ_Iₐ,
+                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, σ, σ_Iₐ,
                       σStar, createResult, g', hnonce, hnonce_expanded, hrefund, hrefund_expanded,
                       hrefund_expanded_not]
                     rfl
@@ -4841,12 +4834,12 @@ theorem step_create : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hdepth_eq, hperm_true] at hrefund_expanded
                       simp [Id.run, Stack.pop3, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded]
                       conv_lhs =>
@@ -4858,12 +4851,12 @@ theorem step_create : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hdepth_eq, hperm_true] at hrefund_expanded
                       simp [Id.run, Stack.pop3, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded]
                       have hrefund_expanded_not := not_lt.mpr hrefund_expanded
@@ -4897,12 +4890,12 @@ theorem step_create : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hDepth_expanded_nat, hperm_true] at hrefund_expanded
                       simp [Id.run, Stack.pop3, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded]
                       conv_lhs =>
@@ -4911,13 +4904,13 @@ theorem step_create : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hDepth_expanded_nat, hperm_true] at hrefund_expanded
                       have hrefund_expanded_not := not_lt.mpr hrefund_expanded
                       simp [Id.run, Stack.pop3, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded, hrefund_expanded_not]
                       simp [hDepth_expanded, hDepth_expanded_nat, hrefund_expanded_not, Stack.push]
@@ -4945,7 +4938,6 @@ theorem step_create2 : ∀ (s : State),
         let initCode := createState.machineState.memory.readWithPadding offset.toNat size.toNat
         let ζ := Ethereum.UInt256.toByteArray salt
         let Iₐ := createState.executionEnv.codeOwner
-        let Iₒ := createState.executionEnv.sender
         let Iₑ := createState.executionEnv.depth
         let σ := createState.accountMap
         let σ_Iₐ : Account := σ.get? Iₐ |>.getD default
@@ -4956,11 +4948,11 @@ theorem step_create2 : ∀ (s : State),
           else
             if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧ Iₑ < 1024 ∧ initCode.size ≤ 49152 then
               let (a, σ', g', A', z, o) :=
-                Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
-                  Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
-                  (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
+                Lambda (fork := fork) σStar createState.substate
+                  Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
+                  value initCode
                   ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ ζ
-                  createState.executionEnv.header createState.executionEnv.perm
+                  createState.executionEnv.block createState.executionEnv.tx createState.executionEnv.perm
               (a, {createState with accountMap := σ', substate := A'}, g', z, o)
             else
               (0, createState, UInt256.ofNat (L createState.machineState.gasAvailable.toNat), false, ByteArray.empty)
@@ -5082,7 +5074,6 @@ theorem step_create2 : ∀ (s : State),
                 let initCode := createState.machineState.memory.readWithPadding offset.toNat size.toNat
                 let ζ := Ethereum.UInt256.toByteArray salt
                 let Iₐ := createState.executionEnv.codeOwner
-                let Iₒ := createState.executionEnv.sender
                 let σ := createState.accountMap
                 let σ_Iₐ : Account := σ.get? Iₐ |>.getD default
                 let σStar := σ.insert Iₐ {σ_Iₐ with nonce := σ_Iₐ.nonce + ⟨1⟩}
@@ -5093,11 +5084,11 @@ theorem step_create2 : ∀ (s : State),
                     if hDepth : value ≤ (σ.get? Iₐ |>.option ⟨0⟩ (·.balance)) ∧
                         createState.executionEnv.depth < 1024 ∧ initCode.size ≤ 49152 then
                       let (a, σ', g', A', z, o) :=
-                        Lambda (fork := fork) (blobVersionedHashes := createState.executionEnv.blobVersionedHashes) (blockHashes := createState.executionEnv.blockHashes) σStar createState.σ₀ createState.substate
-                          Iₐ Iₒ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
-                          (UInt256.ofNat createState.executionEnv.gasPrice) value initCode
+                        Lambda (fork := fork) σStar createState.substate
+                          Iₐ (UInt256.ofNat (L createState.machineState.gasAvailable.toNat))
+                          value initCode
                           ⟨createState.executionEnv.depth.val + 1, Nat.succ_lt_succ hDepth.2.1⟩ ζ
-                          createState.executionEnv.header createState.executionEnv.perm
+                          createState.executionEnv.block createState.executionEnv.tx createState.executionEnv.perm
                       (a, {createState with accountMap := σ', substate := A'}, g', z, o)
                     else
                       (0, createState, UInt256.ofNat (L createState.machineState.gasAvailable.toNat), false, ByteArray.empty)
@@ -5114,23 +5105,23 @@ theorem step_create2 : ∀ (s : State),
                   ·
                     have hrefund_expanded := hrefund
                     simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                      createState, initCode, ζ, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                       hnonce, hnonce_expanded, hperm_true] at hrefund_expanded
                     simp [Id.run, Stack.pop4, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                       bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                       memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ,
+                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, σ, σ_Iₐ,
                       σStar, createResult, g', hnonce, hnonce_expanded, hrefund, hrefund_expanded]
                   ·
                     have hrefund_expanded := hrefund
                     simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                      createState, initCode, ζ, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                       hnonce, hnonce_expanded, hperm_true] at hrefund_expanded
                     have hrefund_expanded_not := not_lt.mpr hrefund_expanded
                     simp [Id.run, Stack.pop4, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                       bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                       memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ,
+                      createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, σ, σ_Iₐ,
                       σStar, createResult, g', hnonce, hnonce_expanded, hrefund, hrefund_expanded,
                       hrefund_expanded_not]
                     rfl
@@ -5156,12 +5147,12 @@ theorem step_create2 : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, ζ, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hdepth_eq, hperm_true] at hrefund_expanded
                       simp [Id.run, Stack.pop4, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded]
                       conv_lhs =>
@@ -5173,12 +5164,12 @@ theorem step_create2 : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, ζ, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hdepth_eq, hperm_true] at hrefund_expanded
                       simp [Id.run, Stack.pop4, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded]
                       have hrefund_expanded_not := not_lt.mpr hrefund_expanded
@@ -5212,12 +5203,12 @@ theorem step_create2 : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, ζ, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hDepth_expanded_nat, hperm_true] at hrefund_expanded
                       simp [Id.run, Stack.pop4, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded]
                       conv_lhs =>
@@ -5226,13 +5217,13 @@ theorem step_create2 : ∀ (s : State),
                     ·
                       have hrefund_expanded := hrefund
                       simp [memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ, σStar, createResult, g',
+                        createState, initCode, ζ, Iₐ, σ, σ_Iₐ, σStar, createResult, g',
                         hnonce, hnonce_expanded, hDepth, hDepth_expanded, hDepth_expanded_nat, hperm_true] at hrefund_expanded
                       have hrefund_expanded_not := not_lt.mpr hrefund_expanded
                       simp [Id.run, Stack.pop4, Ethereum.State.replaceStackAndIncrPC, Ethereum.State.incrPC,
                         bind, Bind.bind, Except.bind, Except.pure, Pure.pure,
                         memoryExpansionCost, memoryExpansionCost.μᵢ', hstack, gasAvailable', gasCost,
-                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, Iₒ, σ, σ_Iₐ,
+                        createState, UInt256_ofNat_1, hdepth_eq, hperm_true, initCode, ζ, Iₐ, σ, σ_Iₐ,
                         σStar, createResult, g', hnonce, hnonce_expanded, hDepth, hDepth_expanded, hrefund,
                         hrefund_expanded, hrefund_expanded_not]
                       simp [hDepth_expanded, hDepth_expanded_nat, hrefund_expanded_not, Stack.push]

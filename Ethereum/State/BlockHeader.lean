@@ -115,12 +115,16 @@ def fakeExponential (factor numerator denominator : ℕ) : ℕ :=
 
 def MIN_BASE_FEE_PER_BLOB_GAS := 1
 
-/-- EIP-4844 blob base fee of a block, under the blob schedule of `fork`. -/
-def BlockHeader.getBlobGasprice (fork : Fork) (h : BlockHeader) : ℕ :=
+/-- EIP-4844 blob base fee of a block with excess blob gas `excessBlobGas`, under the blob schedule of `fork`. -/
+def blobGasPrice (fork : Fork) (excessBlobGas : ℕ) : ℕ :=
   fakeExponential
     MIN_BASE_FEE_PER_BLOB_GAS
-    h.excessBlobGas.toNat
+    excessBlobGas
     fork.spec.blobSchedule.baseFeeUpdateFraction
+
+/-- EIP-4844 blob base fee of a block, under the blob schedule of `fork`. -/
+def BlockHeader.getBlobGasprice (fork : Fork) (h : BlockHeader) : ℕ :=
+  blobGasPrice fork h.excessBlobGas.toNat
 
 /-- EIP-7918 (Osaka): the cost of execution gas that bounds blob gas pricing. -/
 def BLOB_BASE_COST : ℕ := 2 ^ 13

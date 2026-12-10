@@ -89,28 +89,25 @@ The hash of block `blockNumber`, one of the 256 ancestors of the current block
 (`v`) that `blockHashes` holds, its parent last; `0` for any other block.
 -/
 def blockHash (self : State) (blockNumber : UInt256) : UInt256 :=
-  let v := self.executionEnv.header.number
+  let v := self.executionEnv.block.number
   if v ≤ blockNumber.toNat || blockNumber.toNat + 256 < v then ⟨0⟩
   else
-    let hashes := self.executionEnv.blockHashes
+    let hashes := self.executionEnv.block.blockHashes
     hashes.getD (hashes.size - (v - blockNumber.toNat)) ⟨0⟩
 
 def coinBase (self : State) : AccountAddress :=
-  self.executionEnv.header.beneficiary
+  self.executionEnv.block.coinbase
 
 def timeStamp (self : State) : UInt256 :=
-  .ofNat self.executionEnv.header.timestamp
+  .ofNat self.executionEnv.block.time
 
 def number (self : State) : UInt256 :=
-  .ofNat self.executionEnv.header.number
-
-def difficulty (self : State) : UInt256 :=
-  .ofNat self.executionEnv.header.difficulty
+  .ofNat self.executionEnv.block.number
 
 def gasLimit (self : State) : UInt256 :=
-  .ofNat self.executionEnv.header.gasLimit
+  .ofNat self.executionEnv.block.blockGasLimit
 
-def chainId (_ : State) : UInt256 := .ofNat Ethereum.chainId
+def chainId (self : State) : UInt256 := .ofNat self.executionEnv.block.chainId
 
 def selfbalance (self : State) : UInt256 :=
   self.accountMap.get? self.executionEnv.codeOwner |>.elim ⟨0⟩ (·.balance)
@@ -138,7 +135,7 @@ def sstore (self : State) (spos sval : UInt256) : State :=
   let Iₐ := self.executionEnv.codeOwner
   let { storage := σ_Iₐ, .. } := self.accountMap.get! Iₐ
   let v₀ :=
-    match self.σ₀.get? Iₐ with
+    match self.executionEnv.tx.σ₀.get? Iₐ with
       | none => ⟨0⟩
       | some acc => acc.storage.getD spos ⟨0⟩
   let v := σ_Iₐ.getD spos ⟨0⟩

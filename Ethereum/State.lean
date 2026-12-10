@@ -24,7 +24,6 @@ The `State`. Section 9.3.
 -/
 structure State where
   accountMap          : AccountMap
-  σ₀                  : AccountMap
   substate            : Substate
   executionEnv        : ExecutionEnv
   machineState        : MachineState
