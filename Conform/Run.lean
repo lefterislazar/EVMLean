@@ -29,9 +29,6 @@ def accountOf (acc : PersistentAccountState) : Account :=
 def accountMapOf (σ : PersistentAccountMap) : AccountMap :=
   σ.foldl (fun s addr acc => s.insert addr (accountOf acc)) default
 
-def stateOf (σ : PersistentAccountMap) : State :=
-  σ.foldl (fun s addr acc => s.setAccount addr (accountOf acc)) default
-
 /-- The accounts of `m₁` that are not in `m₂`, or that differ there. -/
 def storageComplement (m₁ m₂ : PersistentAccountMap) : PersistentAccountMap := Id.run do
   let mut result : PersistentAccountMap := m₁
@@ -89,33 +86,29 @@ instance : ToString Failure where
 /--
 Applies the test's blocks in order, from the genesis block, whose state root
 must be that of the pre-state. A block that the test expects to be invalid
-must fail with one of the expected exceptions, and leaves the state unchanged.
+must fail with one of the expected exceptions, and leaves the chain unchanged.
 -/
 def processBlocks
   (config : ChainConfig)
   (pre : PersistentAccountMap)
   (blocks : Array FixtureBlock)
   (genesisRLP : ByteArray)
-  : Except Failure State
+  : Except Failure BlockChain
 := do
-  let (genesisHash, genesisBlockHeader, _) ←
-    deserializeBlock genesisRLP |>.mapError .unexpectedException
+  let genesis ← deserializeBlock genesisRLP |>.mapError .unexpectedException
   let preStateRoot : UInt256 := .ofNat <| (stateTrieRoot pre).option 0 fromByteArrayBigEndian
-  if preStateRoot ≠ genesisBlockHeader.stateRoot then
-    throw <| .genesisStateRootMismatch genesisBlockHeader.stateRoot preStateRoot
-  let state₀ :=
-    { stateOf pre with
-        executionEnv.blocks := #[⟨genesisHash, genesisBlockHeader, accountMapOf pre⟩]
-    }
-  blocks.foldlM (init := state₀) fun accState block =>
+  if preStateRoot ≠ genesis.blockHeader.stateRoot then
+    throw <| .genesisStateRootMismatch genesis.blockHeader.stateRoot preStateRoot
+  let chain₀ := BlockChain.genesis genesis.hash genesis.blockHeader (accountMapOf pre)
+  blocks.foldlM (init := chain₀) fun chain block =>
     let expected := block.expectException
-    match EVM.applyBlock config accState block.rlp with
-    | .ok accState' =>
-      if expected.isEmpty then pure accState'
+    match EVM.applyBlockRLP config chain block.rlp with
+    | .ok chain' =>
+      if expected.isEmpty then pure chain'
       else throw <| .missedExpectedException expected
     | .error e =>
       let e := selectReportedException expected e
-      if acceptsExpectedException expected e then pure accState
+      if acceptsExpectedException expected e then pure chain
       else throw <| .unexpectedException e
 
 /--
@@ -125,11 +118,11 @@ resulting state with the expected post-state.
 -/
 def run (test : BlockchainTest) : Except Failure Unit := do
   let config ← chainConfig test.network test.config |>.mapError .unsupportedConfig
-  let state ← processBlocks config test.pre test.blocks test.genesisRLP
-  let lastHash := state.executionEnv.blocks.back?.option ⟨0⟩ (·.hash)
+  let chain ← processBlocks config test.pre test.blocks test.genesisRLP
+  let lastHash := chain.head?.option ⟨0⟩ (·.hash)
   if lastHash ≠ test.lastblockhash then
     throw <| .lastBlockMismatch test.lastblockhash lastHash
-  let actual := state.accountMap.toPersistentAccountMap
+  let actual := chain.head?.option default ProcessedBlock.σ |>.toPersistentAccountMap
   match test.postState with
   | .Map post =>
     unless post == actual do

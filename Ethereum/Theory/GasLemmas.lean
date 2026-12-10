@@ -1280,9 +1280,9 @@ lemma precompile_dispatch_gas_le (p : AccountAddress) (σ : AccountMap)
 
 set_option maxHeartbeats 800000 in
 theorem Theta_gas_le {σ σ₀ A s o r c g p v v' d e H
-    blobVersionedHashes blocks w} :
+    blobVersionedHashes blockHashes w} :
     (Θ fork σ σ₀ A s o r c
-      g p v v' d e H blobVersionedHashes blocks w).2.1.toNat ≤ g.toNat := by
+      g p v v' d e H blobVersionedHashes blockHashes w).2.1.toNat ≤ g.toNat := by
   cases c with
   | Code code =>
       unfold Θ
@@ -1320,7 +1320,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (fork := fork)
         (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
 
-        (blocks := evmState.executionEnv.blocks)
+        (blockHashes := evmState.executionEnv.blockHashes)
         (σ := evmState.accountMap)
         (σ₀ := evmState.σ₀)
         (A := callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
@@ -1339,7 +1339,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (H := evmState.executionEnv.header)
         (w := permission)
       have hretLe :
-          ((Θ (fork := fork) (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes) (blocks := evmState.executionEnv.blocks)
+          ((Θ (fork := fork) (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes) (blockHashes := evmState.executionEnv.blockHashes)
               evmState.accountMap evmState.σ₀
               (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
               (AccountAddress.ofUInt256 source) evmState.executionEnv.sender
@@ -1365,7 +1365,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (fork := fork)
         (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes)
 
-        (blocks := evmState.executionEnv.blocks)
+        (blockHashes := evmState.executionEnv.blockHashes)
         (σ := evmState.accountMap)
         (σ₀ := evmState.σ₀)
         (A := callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
@@ -1384,7 +1384,7 @@ lemma call_gas_decreases {gasCost : Nat}
         (H := evmState.executionEnv.header)
         (w := permission)
       have hretLe :
-          ((Θ (fork := fork) (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes) (blocks := evmState.executionEnv.blocks)
+          ((Θ (fork := fork) (blobVersionedHashes := evmState.executionEnv.blobVersionedHashes) (blockHashes := evmState.executionEnv.blockHashes)
               evmState.accountMap evmState.σ₀
               (callSubstate fork evmState.accountMap (AccountAddress.ofUInt256 t) evmState.substate)
               (AccountAddress.ofUInt256 source) evmState.executionEnv.sender
