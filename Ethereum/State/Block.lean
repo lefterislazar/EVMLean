@@ -18,22 +18,88 @@ structure Withdrawals where
   array : Array Withdrawal
 deriving BEq, Inhabited, Repr
 
+/--
+A block, decoded from its RLP encoding. `hash` is the hash of its header and
+`size` the size of its encoding (EIP-7934).
+-/
 structure DeserializedBlock where
   hash         : UInt256
   blockHeader  : BlockHeader
   transactions : Transactions
   withdrawals  : Withdrawals
+  size         : ℕ
 deriving BEq, Inhabited, Repr
 
-abbrev DeserializedBlocks := Array DeserializedBlock
-
+/--
+A block of the chain, with the state after it and the hashes of the most
+recent blocks up to it (at most 256, oldest first and the block itself last),
+which are the `BLOCKHASH` history of its children.
+-/
 structure ProcessedBlock where
-  hash        : UInt256
-  blockHeader : BlockHeader
-  σ           : AccountMap
+  hash         : UInt256
+  blockHeader  : BlockHeader
+  σ            : AccountMap
+  recentHashes : Array UInt256
 deriving Inhabited
 
-abbrev ProcessedBlocks := Array ProcessedBlock
+/--
+The blocks known to the chain, from its genesis block, in the order they were added.
+-/
+structure BlockChain where
+  blocks : Array ProcessedBlock
+deriving Inhabited
+
+namespace BlockChain
+
+/-- The chain of the genesis block `hash`, with header `header` and state `σ`. -/
+def genesis (hash : UInt256) (header : BlockHeader) (σ : AccountMap) : BlockChain :=
+  ⟨#[⟨hash, header, σ, #[hash]⟩]⟩
+
+/-- The block `hash` of the chain, if it has one. -/
+def find? (chain : BlockChain) (hash : UInt256) : Option ProcessedBlock :=
+  -- Usually the block sought is the last one added.
+  chain.blocks.findRev? (·.hash = hash)
+
+/-- The last block added to the chain. -/
+def head? (chain : BlockChain) : Option ProcessedBlock :=
+  chain.blocks.back?
+
+/-- Adds the block `hash`, a child of `parent`, with header `header` and state `σ`. -/
+def push
+  (chain : BlockChain)
+  (parent : ProcessedBlock)
+  (hash : UInt256)
+  (header : BlockHeader)
+  (σ : AccountMap)
+  : BlockChain
+:=
+  let hashes := parent.recentHashes.push hash
+  let recentHashes := hashes.extract (hashes.size - 256) hashes.size
+  ⟨chain.blocks.push ⟨hash, header, σ, recentHashes⟩⟩
+
+end BlockChain
+
+/--
+What the execution of a block depends on, other than the state and the fork:
+its header and the hashes of its most recent ancestors (at most 256, oldest
+first and the parent last), for `BLOCKHASH`.
+-/
+structure BlockEnv where
+  header      : BlockHeader
+  blockHashes : Array UInt256
+
+/--
+What the execution of a block's body accumulates, for its validation against
+the header: the gas and blob gas of its transactions, their receipts and logs,
+and, from Prague, its EIP-7685 requests, by type.
+-/
+structure BlockOutput where
+  gasUsed     : ℕ := 0
+  blobGasUsed : ℕ := 0
+  receipts    : Array TransactionReceipt := #[]
+  logs        : LogSeries := #[]
+  requests    : List (UInt8 × ByteArray) := []
+deriving Inhabited
 
 def validateUInt256
   (b : ByteArray)
@@ -63,7 +129,7 @@ def validateAccountAddress
 
 def deserializeBlock
   (rlp : ByteArray)
-  : Except EVM.Exception (UInt256 × BlockHeader × Transactions × Withdrawals)
+  : Except EVM.Exception DeserializedBlock
 := do
   let (hash, header, transactionTrieRoot, ts, withdrawalTrieRoot, ws) ←
     Option.toExceptWith (.BlockException .RLP_STRUCTURES_ENCODING) do
@@ -85,7 +151,13 @@ def deserializeBlock
   let header ← parseHeader header
   let transactions ← parseTransactions (.𝕃 ts)
   let withdrawals ← parseWithdrawals (.𝕃 ws)
-  pure (hash, header, ⟨transactionTrieRoot, Array.mk transactions⟩, ⟨withdrawalTrieRoot, Array.mk withdrawals⟩)
+  pure
+    { hash
+      blockHeader := header
+      transactions := ⟨transactionTrieRoot, Array.mk transactions⟩
+      withdrawals := ⟨withdrawalTrieRoot, Array.mk withdrawals⟩
+      size := rlp.size
+    }
  where
   parseWithdrawal : 𝕋 → Except EVM.Exception Withdrawal
     | .𝕃 [.𝔹 globalIndex, .𝔹 validatorIndex, .𝔹 recipient, .𝔹 amount] => do

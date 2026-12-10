@@ -21,13 +21,10 @@ The `State`. Section 9.3.
 - `accountMap`   `σ`
 - `substate`     `A`
 - `executionEnv` `I`
-- `totalGasUsedInBlock` `Υᵍ`
 -/
 structure State where
   accountMap          : AccountMap
   σ₀                  : AccountMap
-  totalGasUsedInBlock : ℕ
-  transactionReceipts  : Array TransactionReceipt
   substate            : Substate
   executionEnv        : ExecutionEnv
   machineState        : MachineState

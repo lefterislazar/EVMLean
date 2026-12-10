@@ -298,52 +298,56 @@ def validateTransaction
   pure S_T
 
 /--
-Executes a valid transaction `T` from `sender` and records it in the block:
-its gas, its receipt, and its logs, which accumulate over the block for the
-bloom filter and the EIP-6110 deposit requests.
+Executes a valid transaction `T` from `sender` on `σ` and records it in the
+block's `output`: its gas, its receipt, and its logs, which accumulate over the
+block for the bloom filter and the EIP-6110 deposit requests.
 -/
 def executeTransaction
   (fork : Fork)
-  (transaction : Transaction)
+  (env : BlockEnv)
+  (σ : AccountMap)
+  (output : BlockOutput)
+  (T : Transaction)
   (sender : AccountAddress)
-  (s : State)
-  (header : BlockHeader)
-  : Except Exception State
+  : Except Exception (AccountMap × BlockOutput)
 := do
-  let (ypState, substate, statusCode, totalGasUsed) ←
-    Υ fork s.accountMap header.baseFeePerGas header s.executionEnv.blocks transaction sender
-  let cumulativeGasUsed := s.totalGasUsedInBlock + totalGasUsed.toNat
+  let header := env.header
+  let (σ, substate, statusCode, totalGasUsed) ←
+    Υ fork σ header.baseFeePerGas header env.blockHashes T sender
+  let cumulativeGasUsed := output.gasUsed + totalGasUsed.toNat
   pure
-    { s with
-      accountMap := ypState
-      totalGasUsedInBlock := cumulativeGasUsed
-      transactionReceipts :=
-        s.transactionReceipts.push
-          ⟨ transaction.type
-          , statusCode
-          , cumulativeGasUsed
-          , bloomFilter substate.joinLogs
-          , substate.logSeries
-          ⟩
-      substate := { substate with logSeries := s.substate.logSeries ++ substate.logSeries }
-    }
+    ( σ
+    , { output with
+          gasUsed := cumulativeGasUsed
+          blobGasUsed := output.blobGasUsed + getTotalBlobGas T
+          receipts :=
+            output.receipts.push
+              ⟨ T.type
+              , statusCode
+              , cumulativeGasUsed
+              , bloomFilter substate.logSeries.join
+              , substate.logSeries
+              ⟩
+          logs := output.logs ++ substate.logSeries
+      }
+    )
 
 /--
-Validates a transaction of a block and executes it on `s`. `blobGasUsedInBlock`
-is the blob gas of the block's earlier transactions.
+Validates a transaction `T` of a block against the gas and blob gas of the
+block's earlier transactions, in `output`, and executes it on `σ`.
 -/
 def applyTransaction
   (fork : Fork)
   (chainId : ℕ)
-  (header : BlockHeader)
-  (blobGasUsedInBlock : ℕ)
+  (env : BlockEnv)
+  (σ : AccountMap)
+  (output : BlockOutput)
   (T : Transaction)
-  (s : State)
-  : Except Exception State
+  : Except Exception (AccountMap × BlockOutput)
 := do
   let S_T ←
-    validateTransaction fork s.accountMap chainId header s.totalGasUsedInBlock blobGasUsedInBlock T
-  executeTransaction fork T S_T s header
+    validateTransaction fork σ chainId env.header output.gasUsed output.blobGasUsed T
+  executeTransaction fork env σ output T S_T
 
 end EVM
 

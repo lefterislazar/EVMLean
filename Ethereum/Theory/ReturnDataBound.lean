@@ -2518,10 +2518,10 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
     (g p v : UInt256) (i : ByteArray) (e : Fin 1025) (ζ : Option ByteArray)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool) :
     (Lambda fork σ σ₀ A
-      s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.2.2.size ≤ maxReturnDataSizeByGas := by
+      s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.2.2.size ≤ maxReturnDataSizeByGas := by
   let n : UInt256 := (σ.get? s |>.option ⟨0⟩ (·.nonce)) - ⟨1⟩
   let lₐ := Lambda.L_A s n ζ i
   let a : AccountAddress := (KEC lₐ).extract 12 32 |> fromByteArrayBigEndian |> Fin.ofNat _
@@ -2547,7 +2547,7 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
   let exEnv : ExecutionEnv :=
     { codeOwner := a, sender := o, source := s, weiValue := v, calldata := default,
       code := initCode, gasPrice := p.toNat, header := H, depth := e, perm := w,
-      blobVersionedHashes := blobVersionedHashes, blocks := blocks }
+      blobVersionedHashes := blobVersionedHashes, blockHashes := blockHashes }
   unfold Lambda
   simp only
   exact (by
@@ -2561,13 +2561,13 @@ lemma lambda_projection_output_size_lt_uint256
     (g p v : UInt256) (i : ByteArray) (e : Fin 1025) (ζ : Option ByteArray)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool) :
     (Lambda fork σ σ₀ A
-      s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.2.2.size < UInt256.size := by
+      s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.2.2.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (lambda_projection_output_size_le_maxReturnDataSizeByGas
-      σ σ₀ A s o g p v i e ζ H blobVersionedHashes blocks w)
+      σ σ₀ A s o g p v i e ζ H blobVersionedHashes blockHashes w)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma lambda_output_size_eq_zero_of_success
@@ -2575,12 +2575,12 @@ lemma lambda_output_size_eq_zero_of_success
     {g p v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {out : ByteArray}
     (h : Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w = (a, σ', g', A', true, out)) :
+        s o g p v i e ζ H blobVersionedHashes blockHashes w = (a, σ', g', A', true, out)) :
     out.size = 0 := by
   unfold Lambda at h
   simp only at h
@@ -2597,12 +2597,12 @@ lemma lambda_output_size_le_zero_of_success
     {g p v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {out : ByteArray}
     (h : Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w = (a, σ', g', A', true, out)) :
+        s o g p v i e ζ H blobVersionedHashes blockHashes w = (a, σ', g', A', true, out)) :
     out.size ≤ 0 := by
   exact Nat.le_of_eq (lambda_output_size_eq_zero_of_success h)
 
@@ -2611,29 +2611,29 @@ lemma lambda_projection_output_size_eq_zero_of_success
     (g p v : UInt256) (i : ByteArray) (e : Fin 1025) (ζ : Option ByteArray)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool)
     (hz :
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.2.1 = true) :
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.2.1 = true) :
     (Lambda fork σ σ₀ A
-      s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.2.2.size = 0 := by
+      s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.2.2.size = 0 := by
   exact lambda_output_size_eq_zero_of_success
     (a :=
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).1)
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).1)
     (σ' :=
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).2.1)
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).2.1)
     (g' :=
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).2.2.1)
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.1)
     (A' :=
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.1)
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.1)
     (out :=
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.2.2)
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.2.2)
     (by
       rw [← hz])
 
@@ -2642,36 +2642,36 @@ lemma lambda_output_size_le_maxReturnDataSizeByGas
     {g p v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w = (a, σ', g', A', z, out)) :
+        s o g p v i e ζ H blobVersionedHashes blockHashes w = (a, σ', g', A', z, out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   by_cases hz : z = true
   · subst z
     exact Nat.le_trans (lambda_output_size_le_zero_of_success h) (Nat.zero_le _)
   have hout : out =
       (Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w).2.2.2.2.2 := by
+        s o g p v i e ζ H blobVersionedHashes blockHashes w).2.2.2.2.2 := by
     have hp := congrArg (fun x => x.2.2.2.2.2) h
     simpa using hp.symm
   rw [hout]
   exact lambda_projection_output_size_le_maxReturnDataSizeByGas
-    σ σ₀ A s o g p v i e ζ H blobVersionedHashes blocks w
+    σ σ₀ A s o g p v i e ζ H blobVersionedHashes blockHashes w
 
 lemma lambda_output_size_lt_uint256
     {σ σ₀ : AccountMap} {A : Substate} {s o : AccountAddress}
     {g p v : UInt256} {i : ByteArray} {e : Fin 1025} {ζ : Option ByteArray}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {a : AccountAddress}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Lambda fork σ σ₀ A
-        s o g p v i e ζ H blobVersionedHashes blocks w = (a, σ', g', A', z, out)) :
+        s o g p v i e ζ H blobVersionedHashes blockHashes w = (a, σ', g', A', z, out)) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (lambda_output_size_le_maxReturnDataSizeByGas h)
@@ -2682,10 +2682,10 @@ lemma theta_code_projection_output_size_le_maxReturnDataSizeByGas
     (code d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool) :
     (Θ fork σ σ₀ A s o r
-        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size ≤
+        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size ≤
       maxReturnDataSizeByGas := by
   let σ'₁ :=
     match σ.get? r with
@@ -2704,7 +2704,7 @@ lemma theta_code_projection_output_size_le_maxReturnDataSizeByGas
   let I : ExecutionEnv :=
     { codeOwner := r, sender := o, gasPrice := p.toNat, calldata := d,
       source := s, weiValue := v', depth := e, perm := w, code := code,
-      header := H, blobVersionedHashes := blobVersionedHashes, blocks := blocks }
+      header := H, blobVersionedHashes := blobVersionedHashes, blockHashes := blockHashes }
   unfold Θ
   simp only
   exact (by
@@ -2716,14 +2716,14 @@ lemma theta_code_projection_output_size_lt_uint256
     (code d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool) :
     (Θ fork σ σ₀ A s o r
-        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size < UInt256.size := by
+        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
     (theta_code_projection_output_size_le_maxReturnDataSizeByGas
       σ σ₀ A s o r
-      code d g p v v' e H blobVersionedHashes blocks w)
+      code d g p v v' e H blobVersionedHashes blockHashes w)
     maxReturnDataSizeByGas_lt_uint256
 
 lemma theta_code_output_size_le_maxReturnDataSizeByGas
@@ -2731,33 +2731,33 @@ lemma theta_code_output_size_le_maxReturnDataSizeByGas
     {code d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blocks w =
+        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   have hout : out =
       (Θ fork σ σ₀ A s o r
-        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2 := by
+        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2 := by
     have hp := congrArg (fun x => x.2.2.2.2) h
     simpa using hp.symm
   rw [hout]
   exact theta_code_projection_output_size_le_maxReturnDataSizeByGas
     σ σ₀ A s o r
-    code d g p v v' e H blobVersionedHashes blocks w
+    code d g p v v' e H blobVersionedHashes blockHashes w
 
 lemma theta_code_output_size_lt_uint256
     {σ σ₀ : AccountMap} {A : Substate} {s o r : AccountAddress}
     {code d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blocks w =
+        (ToExecute.Code code) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out)) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
@@ -2769,12 +2769,12 @@ lemma theta_toExecute_nonprecompile_output_size_le_maxReturnDataSizeByGas
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (hnot : r ∉ π fork)
     (h : Θ fork σ σ₀ A s o r
-        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blocks w =
+        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out)) :
     out.size ≤ maxReturnDataSizeByGas := by
   unfold toExecute at h
@@ -2794,12 +2794,12 @@ lemma theta_toExecute_nonprecompile_output_size_lt_uint256
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (hnot : r ∉ π fork)
     (h : Θ fork σ σ₀ A s o r
-        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blocks w =
+        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out)) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
@@ -3196,15 +3196,15 @@ private lemma theta_precompiled_output_eq
     (d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool) :
     (Θ fork σ σ₀ A s o r
-        (.Precompiled pc) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2 =
+        (.Precompiled pc) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2 =
       (let σ₁ := thetaValueTransferAccountMap σ s r v
        let I : ExecutionEnv :=
         { codeOwner := r, sender := o, source := s, weiValue := v', calldata := d,
           code := default, gasPrice := p.toNat, header := H, depth := e, perm := w,
-          blobVersionedHashes := blobVersionedHashes, blocks := blocks }
+          blobVersionedHashes := blobVersionedHashes, blockHashes := blockHashes }
        let result := precompileDispatchResult fork pc σ₁ g A I
        result.2.2.2) := by
   unfold Θ thetaValueTransferAccountMap
@@ -3216,11 +3216,11 @@ lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray} :
     Θ fork σ σ₀ A s o r
-        (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blocks w =
+        (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out) →
     out.size ≤ max maxReturnDataSizeByGas d.size := by
   intro h
@@ -3231,13 +3231,13 @@ lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata
     max maxReturnDataSizeByGas d.size
   rw [← congrArg ByteArray.size hout]
   change (Θ fork σ σ₀ A s o r
-      (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size ≤
+      (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size ≤
     max maxReturnDataSizeByGas d.size
-  rw [theta_precompiled_output_eq σ σ₀ A s o r pc d g p v v' e H blobVersionedHashes blocks w]
+  rw [theta_precompiled_output_eq σ σ₀ A s o r pc d g p v v' e H blobVersionedHashes blockHashes w]
   let I : ExecutionEnv :=
     { codeOwner := r, sender := o, source := s, weiValue := v', calldata := d,
       code := default, gasPrice := p.toNat, header := H, depth := e, perm := w,
-      blobVersionedHashes := blobVersionedHashes, blocks := blocks }
+      blobVersionedHashes := blobVersionedHashes, blockHashes := blockHashes }
   have hdispatch := precompile_dispatch_output_size_le_maxReturnDataSizeByGas_or_calldata (fork := fork) pc
     (thetaValueTransferAccountMap σ s r v) g A I
   simpa [I] using hdispatch
@@ -3247,17 +3247,17 @@ lemma theta_precompiled_output_size_le_maxReturnDataSizeByGas
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray} :
     Θ fork σ σ₀ A s o r
-        (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blocks w =
+        (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out) →
     d.size ≤ maxReturnDataSizeByGas →
     out.size ≤ maxReturnDataSizeByGas := by
   intro h hd
   exact Nat.le_trans
-    (theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (blocks := blocks) h)
+    (theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (blockHashes := blockHashes) h)
     (max_le le_rfl hd)
 
 lemma theta_precompiled_output_size_lt_uint256
@@ -3265,17 +3265,17 @@ lemma theta_precompiled_output_size_lt_uint256
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray} :
     Θ fork σ σ₀ A s o r
-        (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blocks w =
+        (ToExecute.Precompiled pc) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out) →
     d.size < UInt256.size →
     out.size < UInt256.size := by
   intro h hd
   exact Nat.lt_of_le_of_lt
-    (theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (blocks := blocks) h)
+    (theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (blockHashes := blockHashes) h)
     (max_lt maxReturnDataSizeByGas_lt_uint256 hd)
 
 lemma theta_output_size_le_maxReturnDataSizeByGas_or_calldata
@@ -3283,11 +3283,11 @@ lemma theta_output_size_le_maxReturnDataSizeByGas_or_calldata
     {c : ToExecute} {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w =
+        c g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out)) :
     out.size ≤ max maxReturnDataSizeByGas d.size := by
   cases c with
@@ -3296,18 +3296,18 @@ lemma theta_output_size_le_maxReturnDataSizeByGas_or_calldata
         (theta_code_output_size_le_maxReturnDataSizeByGas h)
         (le_max_left _ _)
   | Precompiled pc =>
-      exact theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (blocks := blocks) h
+      exact theta_precompiled_output_size_le_maxReturnDataSizeByGas_or_calldata (blockHashes := blockHashes) h
 
 lemma theta_output_size_le_maxReturnDataSizeByGas
     {σ σ₀ : AccountMap} {A : Substate} {s o r : AccountAddress}
     {c : ToExecute} {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w =
+        c g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out))
     (hd : d.size ≤ maxReturnDataSizeByGas) :
     out.size ≤ maxReturnDataSizeByGas := by
@@ -3322,16 +3322,16 @@ lemma theta_output_size_lt_uint256
     {c : ToExecute} {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w =
+        c g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out))
     (hd : d.size < UInt256.size) :
     out.size < UInt256.size := by
   exact Nat.lt_of_le_of_lt
-    (theta_output_size_le_maxReturnDataSizeByGas_or_calldata (blocks := blocks) h)
+    (theta_output_size_le_maxReturnDataSizeByGas_or_calldata (blockHashes := blockHashes) h)
     (max_lt maxReturnDataSizeByGas_lt_uint256 hd)
 
 lemma theta_toExecute_output_size_le_maxReturnDataSizeByGas
@@ -3339,11 +3339,11 @@ lemma theta_toExecute_output_size_le_maxReturnDataSizeByGas
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blocks w =
+        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out))
     (hd : d.size ≤ maxReturnDataSizeByGas) :
     out.size ≤ maxReturnDataSizeByGas := by
@@ -3354,11 +3354,11 @@ lemma theta_toExecute_output_size_lt_uint256
     {d : ByteArray} {g p v v' : UInt256} {e : Fin 1025}
     {H : BlockHeader}
     {blobVersionedHashes : List ByteArray}
-    {blocks : ProcessedBlocks}
+    {blockHashes : Array UInt256}
     {w : Bool}
     {σ' : AccountMap} {g' : UInt256} {A' : Substate} {z : Bool} {out : ByteArray}
     (h : Θ fork σ σ₀ A s o r
-        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blocks w =
+        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blockHashes w =
         (σ', g', A', z, out))
     (hd : d.size < UInt256.size) :
     out.size < UInt256.size := by
@@ -3369,27 +3369,27 @@ lemma theta_projection_output_size_le_maxReturnDataSizeByGas
     (c : ToExecute) (d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool)
     (hd : d.size ≤ maxReturnDataSizeByGas) :
     (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size ≤ maxReturnDataSizeByGas := by
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size ≤ maxReturnDataSizeByGas := by
   exact theta_output_size_le_maxReturnDataSizeByGas
     (σ' :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).1)
     (g' :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.1)
     (A' :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.1)
     (z :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.2.1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.1)
     (out :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.2.2)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2)
     rfl hd
 
 lemma theta_projection_output_size_lt_uint256
@@ -3397,27 +3397,27 @@ lemma theta_projection_output_size_lt_uint256
     (c : ToExecute) (d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool)
     (hd : d.size < UInt256.size) :
     (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size < UInt256.size := by
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size < UInt256.size := by
   exact theta_output_size_lt_uint256
     (σ' :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).1)
     (g' :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.1)
     (A' :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.1)
     (z :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.2.1)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.1)
     (out :=
       (Θ fork σ σ₀ A s o r
-        c g p v v' d e H blobVersionedHashes blocks w).2.2.2.2)
+        c g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2)
     rfl hd
 
 lemma theta_toExecute_projection_output_size_le_maxReturnDataSizeByGas
@@ -3425,27 +3425,27 @@ lemma theta_toExecute_projection_output_size_le_maxReturnDataSizeByGas
     (d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool)
     (hd : d.size ≤ maxReturnDataSizeByGas) :
     (Θ fork σ σ₀ A s o r
-        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size ≤
+        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size ≤
       maxReturnDataSizeByGas := by
   exact theta_projection_output_size_le_maxReturnDataSizeByGas
-    σ σ₀ A s o r (toExecute fork σ r) d g p v v' e H blobVersionedHashes blocks w hd
+    σ σ₀ A s o r (toExecute fork σ r) d g p v v' e H blobVersionedHashes blockHashes w hd
 
 lemma theta_toExecute_projection_output_size_lt_uint256
     (σ σ₀ : AccountMap) (A : Substate) (s o r : AccountAddress)
     (d : ByteArray) (g p v v' : UInt256) (e : Fin 1025)
     (H : BlockHeader)
     (blobVersionedHashes : List ByteArray)
-    (blocks : ProcessedBlocks)
+    (blockHashes : Array UInt256)
     (w : Bool)
     (hd : d.size < UInt256.size) :
     (Θ fork σ σ₀ A s o r
-        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blocks w).2.2.2.2.size < UInt256.size := by
+        (toExecute fork σ r) g p v v' d e H blobVersionedHashes blockHashes w).2.2.2.2.size < UInt256.size := by
   exact theta_projection_output_size_lt_uint256
-    σ σ₀ A s o r (toExecute fork σ r) d g p v v' e H blobVersionedHashes blocks w hd
+    σ σ₀ A s o r (toExecute fork σ r) d g p v v' e H blobVersionedHashes blockHashes w hd
 
 set_option linter.unusedSimpArgs false in
 lemma call_returnData_size_le_maxReturnDataSizeByGas
@@ -3482,7 +3482,7 @@ lemma call_returnData_size_le_maxReturnDataSizeByGas
               evmState.accountMap evmState.machineState evmState.substate))
           (.ofNat evmState.executionEnv.gasPrice) value value'
           (evmState.executionEnv.depth + 1) evmState.executionEnv.header
-          evmState.executionEnv.blobVersionedHashes evmState.executionEnv.blocks permission
+          evmState.executionEnv.blobVersionedHashes evmState.executionEnv.blockHashes permission
           hin)
 
 set_option linter.unusedSimpArgs false in
