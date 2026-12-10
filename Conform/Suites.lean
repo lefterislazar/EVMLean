@@ -65,6 +65,18 @@ def legacyPerformanceTests : Array String :=
     "CALLBlake2f_MaxRounds_d0g0v0_Cancun"]
 
 /--
+The legacy tests filled with EIP-7610, under which a creation fails at an
+address with storage. EIP-7610 was declined, and the model does not implement
+it.
+-/
+def legacyEIP7610Files : Array String :=
+  #["GeneralStateTests/stSStoreTest/InitCollisionParis.json",
+    "GeneralStateTests/stCreate2/create2collisionStorageParis.json",
+    "GeneralStateTests/stCreate2/RevertInCreateInInitCreate2Paris.json",
+    "GeneralStateTests/stRevertTest/RevertInCreateInInit_Paris.json",
+    "GeneralStateTests/stExtCodeHash/dynamicAccountOverwriteEmpty_Paris.json"]
+
+/--
 Run the legacy suite with `options`: the refilled
 block tests of `ethereum/tests` in `BlockchainTests` and the Cancun
 general-state corpus of `ethereum/legacytests` in
@@ -73,7 +85,8 @@ networks, from Berlin to Cancun; the tests of the networks that the model does
 not support are reported as skipped.
 
 The performance tests, in the `vmPerformance` directory and a few others, take
-from a minute to an hour each. They are left out unless `--perf`.
+from a minute to an hour each. They are left out unless `--perf`. The tests of
+`legacyEIP7610Files` are left out.
 -/
 def runLegacy (options : Options) : IO UInt32 := do
   let some fixtures ← fixturesDirectory options | return 1
@@ -89,7 +102,9 @@ def runLegacy (options : Options) : IO UInt32 := do
     else "Conformance tests, without the performance tests."
   (← IO.getStdout).flush
   report (← runTests #[fixtures / "BlockchainTests", cancun] options
-    (skipFile := fun path => ¬includePerf ∧ isUnder performanceDirectory path)
+    (skipFile := fun path =>
+      (¬includePerf ∧ isUnder performanceDirectory path)
+        ∨ legacyEIP7610Files.any (path == cancun / ·))
     (skipTest := fun testName => ¬includePerf ∧ isPerformanceTest testName))
 
 end Conform

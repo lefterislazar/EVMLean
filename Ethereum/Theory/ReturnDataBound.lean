@@ -2527,8 +2527,7 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
   let AStar := A.addAccessedAccount a
   let existentAccount := σ.getD a default
   let collision : ByteArray × Batteries.RBSet AccountAddress compare :=
-    if existentAccount.nonce ≠ ⟨0⟩ || existentAccount.code.size ≠ 0 ||
-        existentAccount.storage != default then
+    if existentAccount.nonce ≠ ⟨0⟩ || existentAccount.code.size ≠ 0 then
       (⟨#[0xfe]⟩, A.createdAccounts)
     else
       (i, A.createdAccounts.insert a)
@@ -2538,7 +2537,8 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
   let newAccount : Account :=
     { existentAccount with
       nonce := existentAccount.nonce + ⟨1⟩
-      balance := v + existentAccount.balance }
+      balance := v + existentAccount.balance
+      storage := default }
   let σStar :=
     match σ.get? s with
     | none => σ

@@ -3849,10 +3849,7 @@ theorem step_sstore : ∀ (s : State),
         else if s.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend then .error .OutOfGass
         else
         let Iₐ := s.executionEnv.codeOwner
-        let v₀ :=
-          match s.executionEnv.tx.σ₀.get? Iₐ with
-          | none => ⟨0⟩
-          | some acc => acc.storage.getD a ⟨0⟩
+        let v₀ := s.originalStorage Iₐ a
         let v := (s.accountMap.get! Iₐ).storage.getD a ⟨0⟩
         let v' := b
         let r_dirtyclear : ℤ :=
@@ -3917,19 +3914,19 @@ theorem step_sstore : ∀ (s : State),
             {s.machineState with
               stack := a :: b :: t}}
       have hcostPre : Csstore prechargedState = Csstore s := by
-        simp [prechargedState, Csstore, hstack]
+        simp [prechargedState, Csstore, Ethereum.State.originalStorage, hstack]
       by_cases hgas :
           (s.machineState.gasAvailable.toNat < Csstore chargedState)
       · simp [hgas, C', hstack, chargedState]
         have hgas0 : s.machineState.gasAvailable.toNat < Csstore s := by
-          simpa [chargedState, Csstore, hstack, Sat256.subNat_zero, UInt256_subzero'] using hgas
+          simpa [chargedState, Csstore, Ethereum.State.originalStorage, hstack, Sat256.subNat_zero, UInt256_subzero'] using hgas
         have hgasPre : s.machineState.gasAvailable.toNat < Csstore prechargedState := by
           simpa [hcostPre] using hgas0
         simp [prechargedState, hgasPre]
         omega
       ·
         have hgas0 : ¬ s.machineState.gasAvailable.toNat < Csstore s := by
-          simpa [chargedState, Csstore, hstack, Sat256.subNat_zero, UInt256_subzero'] using hgas
+          simpa [chargedState, Csstore, Ethereum.State.originalStorage, hstack, Sat256.subNat_zero, UInt256_subzero'] using hgas
         have hgasPre : ¬ s.machineState.gasAvailable.toNat < Csstore prechargedState := by
           simpa [hcostPre] using hgas0
         simp [hgas, hgas0, hgasPre, C', hstack, chargedState, prechargedState]
@@ -3963,17 +3960,17 @@ theorem step_sstore : ∀ (s : State),
               cases hacc :
                   Std.ExtTreeMap.get? s.accountMap s.executionEnv.codeOwner with
               | none =>
-                simp [Ethereum.State.sstore, Ethereum.State.lookupAccount,
+                simp [Ethereum.State.sstore, Ethereum.State.originalStorage, Ethereum.State.lookupAccount,
                   Ethereum.State.setAccount, Ethereum.State.addAccessedStorageKey,
                   Ethereum.Substate.addAccessedStorageKey,
                   Account.updateStorage, Stack.push, UInt256_ofNat_1, Sat256.subNat_zero, UInt256_subzero',
                   hacc, hperm, Option.option]
-                simp [Csstore, hstack, hgas0]
+                simp [Csstore, Ethereum.State.originalStorage, hstack, hgas0]
               | some acc =>
                 cases acc with
                 | mk ps ts =>
                   cases ps
-                  simp [Ethereum.State.sstore, Ethereum.State.lookupAccount,
+                  simp [Ethereum.State.sstore, Ethereum.State.originalStorage, Ethereum.State.lookupAccount,
                     Ethereum.State.setAccount, Ethereum.State.addAccessedStorageKey,
                     Ethereum.Substate.addAccessedStorageKey,
                     Account.updateStorage, Stack.push, UInt256_ofNat_1, Sat256.subNat_zero, UInt256_subzero',
@@ -3982,7 +3979,7 @@ theorem step_sstore : ∀ (s : State),
                   rw [Account_fst_storage (s.accountMap[s.executionEnv.codeOwner]!)]
                   rw [Account_fst_storage (s.accountMap[s.executionEnv.codeOwner]!)]
                   rw [Account_fst_storage (s.accountMap[s.executionEnv.codeOwner]!)]
-                  simp [Csstore, hstack, hgas0]
+                  simp [Csstore, Ethereum.State.originalStorage, hstack, hgas0]
                   rfl
 
 theorem step_call : ∀ (s : State),

@@ -195,6 +195,7 @@ def sendEthCreate (a s : AccountAddress) (v : UInt256) (z : Bool) (σ : AccountM
       { existentAccount with
           nonce := existentAccount.nonce + ⟨1⟩
           balance := v + existentAccount.balance
+          storage := default
       }
     match σ.get? s with
       | none =>  σ
@@ -220,13 +221,14 @@ def sendEthCreate (a s : AccountAddress) (v : UInt256) (z : Bool) (σ : AccountM
       (σ.insert s {ac with balance := ac.balance - v}).insert a
         { (σ.getD a default) with
           nonce := (σ.getD a default).nonce + ⟨1⟩
-          balance := v + (σ.getD a default).balance } := by
+          balance := v + (σ.getD a default).balance
+          storage := default } := by
   simp [sendEthCreate, h]
 
 def account_dead (σ : AccountMap) (a : AccountAddress) : Prop :=
   match σ.get? a with
   | none => True
-  | some acc => acc.nonce = ⟨0⟩ ∧ acc.code.size = 0 ∧ (acc.storage == default) = true
+  | some acc => acc.nonce = ⟨0⟩ ∧ acc.code.size = 0
 
 inductive account_change_consistent (acc : AccountAddress) : AccountMap → AccountMap → Prop where
   | unchanged {σ σ'}:
@@ -2440,40 +2442,7 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
                         simp [hfind] at hdead
                     | some ac =>
                         simp [hfind] at hdead hfinal
-                        have hstorage_ne_default : ac.storage ≠ (default : Storage) :=
-                          hdead hfinal.1.2 hfinal.1.1
-                        have hstorage_bne : (ac.storage != ∅) = true := by
-                          simpa [bne, show (default : Storage) = ∅ from rfl] using
-                            hstorage_ne_default
-                        let σStarCollision : AccountMap :=
-                          match Std.ExtTreeMap.get? σ s with
-                          | none => σ
-                          | some senderAcc =>
-                            (Std.ExtTreeMap.insert σ s
-                                  { nonce := senderAcc.nonce, balance := senderAcc.balance - v,
-                                    storage := senderAcc.storage, code := senderAcc.code,
-                                    tstorage := senderAcc.tstorage }).insert
-                              acc
-                              { nonce := ac.nonce + { val := 1 },
-                                balance := v + ac.balance,
-                                storage := ac.storage, code := ac.code, tstorage := ac.tstorage }
-                        exact False.elim
-                          (Xi_invalid_singleton_ne_success
-
-
-                            (σ := σStarCollision)
-                            (g := g)
-                            (A := A.addAccessedAccount acc)
-                            (I :=
-                              { codeOwner := acc, source := s, weiValue := v,
-                                calldata := default, code := { data := #[254] }, block := blockEnv, tx := txEnv, depth := 1024, perm := w})
-                            (result := (σStarStar, gStarStar, AStarStar))
-                            (out := returnedData)
-                            (by
-                              dsimp [σStarCollision]
-                              simpa [Std.ExtTreeMap.getD_eq_getD_getElem?,
-                                ← Std.ExtTreeMap.get?_eq_getElem?, ha, hfind, hfinal.1.1, hfinal.1.2,
-                                hstorage_bne, hstorage_ne_default] using hXi))
+                        exact (hdead hfinal.1.2 hfinal.1.1).elim
   | succ n' ih =>
       constructor
       · intro hTheta acc hacc_ne_r
@@ -2611,40 +2580,7 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
                         simp [hfind] at hdead
                     | some ac =>
                         simp [hfind] at hdead hfinal
-                        have hstorage_ne_default : ac.storage ≠ (default : Storage) :=
-                          hdead hfinal.1.2 hfinal.1.1
-                        have hstorage_bne : (ac.storage != ∅) = true := by
-                          simpa [bne, show (default : Storage) = ∅ from rfl] using
-                            hstorage_ne_default
-                        let σStarCollision : AccountMap :=
-                          match Std.ExtTreeMap.get? σ s with
-                          | none => σ
-                          | some senderAcc =>
-                            (Std.ExtTreeMap.insert σ s
-                                  { nonce := senderAcc.nonce, balance := senderAcc.balance - v,
-                                    storage := senderAcc.storage, code := senderAcc.code,
-                                    tstorage := senderAcc.tstorage }).insert
-                              acc
-                              { nonce := ac.nonce + { val := 1 },
-                                balance := v + ac.balance,
-                                storage := ac.storage, code := ac.code, tstorage := ac.tstorage }
-                        exact False.elim
-                          (Xi_invalid_singleton_ne_success
-
-
-                            (σ := σStarCollision)
-                            (g := g)
-                            (A := A.addAccessedAccount acc)
-                            (I :=
-                              { codeOwner := acc, source := s, weiValue := v,
-                                calldata := default, code := { data := #[254] }, block := blockEnv, tx := txEnv, depth := e, perm := w})
-                            (result := (σStarStar, gStarStar, AStarStar))
-                            (out := returnedData)
-                            (by
-                              dsimp [σStarCollision]
-                              simpa [Std.ExtTreeMap.getD_eq_getD_getElem?,
-                                ← Std.ExtTreeMap.get?_eq_getElem?, ha, hfind, hfinal.1.1, hfinal.1.2,
-                                hstorage_bne, hstorage_ne_default] using hXi))
+                        exact (hdead hfinal.1.2 hfinal.1.1).elim
 
 theorem account_changes_consistent_of_Theta :
     ∀ σ' g' A' z o' e,

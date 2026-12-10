@@ -856,18 +856,17 @@ def Lambda
   let existentAccount := σ.getD a default
 
   /-
-    https://eips.ethereum.org/EIPS/eip-7610
-    If a contract creation is attempted due to a creation transaction,
-    the CREATE opcode, the CREATE2 opcode, or any other reason,
-    and the destination address already has either a nonzero nonce,
-    a nonzero code length, or non-empty storage, then the creation MUST throw
-    as if the first byte in the init code were an invalid opcode.
+    https://eips.ethereum.org/EIPS/eip-684
+    If a contract creation is attempted, due to either a creation transaction
+    or the CREATE (or future CREATE2) opcode, and the destination address
+    already has either nonzero nonce, or non-empty code, then the creation
+    throws immediately, with exactly the same behavior as would arise if the
+    first byte in the init code were an invalid opcode.
   -/
   let (i, createdAccounts) :=
     if
       existentAccount.nonce ≠ ⟨0⟩
         || existentAccount.code.size ≠ 0
-        || existentAccount.storage != default
     then
       (⟨#[0xfe]⟩, A.createdAccounts)
     else (i, A.createdAccounts.insert a)
@@ -877,6 +876,7 @@ def Lambda
     { existentAccount with
         nonce := existentAccount.nonce + ⟨1⟩
         balance := v + existentAccount.balance
+        storage := default
     }
 
   -- If `v` ≠ 0 then the sender must have passed the `INSUFFICIENT_ACCOUNT_FUNDS` check

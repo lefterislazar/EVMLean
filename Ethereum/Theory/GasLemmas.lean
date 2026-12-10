@@ -1600,7 +1600,7 @@ lemma step_gas_decreases_of_cost_eq_C'
 lemma C'_set_depth (s : State) (d : Fin 1025) (w : Operation) :
     C' fork {s with executionEnv.depth := d} w = C' fork s w := by
   cases w <;> rename_i a <;> cases a <;>
-    simp [C', Csload, Csstore, Cselfdestruct]
+    simp [C', Csload, Csstore, Cselfdestruct, Ethereum.State.originalStorage]
 
 lemma Xstep_continues_of_halt_none
     {validJumps : Array UInt256} {state state' : State}

@@ -131,13 +131,21 @@ def sload (self : State) (spos : UInt256) : State × UInt256 :=
   let state' := self.addAccessedStorageKey (Iₐ, spos)
   (state', v)
 
+/--
+The value of the slot `k` of the account `a` at the start of the transaction:
+`0` for an account created in the transaction, whose storage starts empty.
+-/
+def originalStorage (self : State) (a : AccountAddress) (k : UInt256) : UInt256 :=
+  if self.substate.createdAccounts.contains a then ⟨0⟩
+  else
+    match self.executionEnv.tx.σ₀.get? a with
+      | none => ⟨0⟩
+      | some acc => acc.storage.getD k ⟨0⟩
+
 def sstore (self : State) (spos sval : UInt256) : State :=
   let Iₐ := self.executionEnv.codeOwner
   let { storage := σ_Iₐ, .. } := self.accountMap.get! Iₐ
-  let v₀ :=
-    match self.executionEnv.tx.σ₀.get? Iₐ with
-      | none => ⟨0⟩
-      | some acc => acc.storage.getD spos ⟨0⟩
+  let v₀ := self.originalStorage Iₐ spos
   let v := σ_Iₐ.getD spos ⟨0⟩
   let v' := sval
 
