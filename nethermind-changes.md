@@ -156,12 +156,71 @@ extensionality, and return-data bounds.
 
 The original model implemented Cancun only. The semantics is now parametric in
 the execution-layer fork (`Ethereum/Fork.lean`), covering Cancun, Prague, Osaka
-and the blob-parameter-only forks. The fork is carried in the execution
-environment and passed explicitly to `Θ`, `Lambda` and `Υ`; fork-dependent
-rules test it with `≥`. The proofs in `Ethereum/Theory` quantify over the fork,
-so they apply to every supported fork.
+and the blob-parameter-only forks. A block's fork follows from its timestamp,
+so it is not part of the state or of the execution environment: the block,
+transaction (`Υ`), message-call (`Θ`), contract-creation (`Lambda`) and
+execution (`Ξ`, `X`, `Xstep`, `step`) functions take it as an argument and pass
+it on unchanged. Fork-dependent rules test the flag of the EIP that introduced
+them in `Fork.spec`, the single table of the EIPs each fork enables. The proofs
+in `Ethereum/Theory` quantify over the fork, so they apply to every supported
+fork.
+
+A chain configuration holds a `ForkSchedule`: the fork at genesis and the forks
+that activate later, each at a block timestamp, with the proof that the
+activations are in order. `activeFork_mono` proves that a later block never has
+an earlier fork.
 
 The precompile dispatch was factored into `Ξ_PRECOMPILE`, with
 `Ξ_PRECOMPILE_induction` lifting a property of every precompile to the
 dispatch, and the access-list update of a message call into `callSubstate`.
 The `EXPMOD` precompile no longer truncates bases longer than 32 bytes.
+
+## Block and Transaction Environments
+
+The original execution environment carried the block's header, every past
+block with its account map, and the transaction's sender, gas price and blob
+hashes, which `Θ`, `Lambda` and `Υ` also took as separate arguments. The chain
+id was a global constant.
+
+The execution environment now holds a `BlockEnv`, with what executions in a
+block depend on (the chain id, the header fields the EVM reads and the hashes
+of the ancestor blocks), and a `TransactionEnv`, with what executions in a
+transaction depend on (the origin, the effective gas price, the blob versioned
+hashes and the state at the start of the transaction). The chain id comes from
+the chain configuration, and `BLOCKHASH` reads the ancestors' hashes instead of
+indexing the whole chain. These are in `Ethereum/State/ExecutionEnv.lean`.
+
+## Block Layer Separated from the EVM State
+
+The original block layer took the chain history and its own bookkeeping (the
+gas used in the block, the receipts) from the EVM `State`. These fields are
+removed from `State`. A `BlockChain` holds the processed blocks, each with its
+post-state and recent hashes, and a block may extend any of them. The
+block-level functions (`executeSystemCall`, `applyTransaction`, `applyBody`,
+`validateBlock`) take a `BlockEnv` and a `BlockOutput` and return the account
+map.
+
+## Strict RLP Decoding
+
+The original RLP decoder accepted non-canonical encodings, so that a block's
+hash, size and trie roots depended on its bytes, and was defined by `partial`
+functions. The decoder in `Ethereum/RLPDecode.lean` accepts only canonical
+items, terminates by recursion on the size of its input, and comes with
+`deserializeRLP_roundtrip`, which proves that a decoded tree encodes back to its
+input.
+
+Block decoding (`Ethereum/State/BlockDecode.lean`) checks every field against
+its type, and each parser proves that encoding what it parses gives back its
+input. A `Block` therefore keeps only its header, transactions, ommers,
+withdrawals and encoded size, and its hash and trie roots are computed from it
+rather than recorded from the decoded bytes.
+
+## Contract Creation Without EIP-7610
+
+The original model followed EIP-7610: a contract creation failed at an address
+with non-empty storage. EIP-7610 has since been removed from every fork by the
+execution specs. A creation now fails only at an address with a nonzero nonce
+or code, as in EIP-684, and otherwise starts from empty storage. The original
+value of a storage slot used by `SSTORE` gas accounting is 0 for an account
+created in the transaction. The legacy EthereumTests files filled with EIP-7610
+are skipped.

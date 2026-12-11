@@ -8,7 +8,9 @@ The upstream project is licensed under the Apache License, Version 2.0.
 This copy has been modified to ease proof development over the EVM model.
 Notable changes include porting the project to a newer version of Lean,
 removing the Yul model and generic EVM/Yul layer, adapting recursion and gas
-representation for proof development, and adding an EVM proof library. See
+representation for proof development, adding an EVM proof library, making
+the semantics fork-parametric, separating the block layer from the EVM state,
+and making RLP decoding strict. See
 nethermind-changes.md for a conceptual summary.
 
 This notice is for attribution and modification tracking only. It does not
