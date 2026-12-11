@@ -108,6 +108,7 @@ variable {b : ByteArray} {e : EVM.Exception}
       b[0]? ≠ some 0 ∧ fromByteArrayBigEndian b < bound ∧ fromByteArrayBigEndian b < UInt256.size
         ∧ UInt256.ofNat (fromByteArrayBigEndian b) = x := by
   simp [validateUInt256Below, Except.map_ok_iff, and_assoc]
+  intros; exact eq_comm
 
 @[simp] theorem validateUInt256_ok {x : UInt256} :
     validateUInt256 b e = .ok x ↔
@@ -120,6 +121,7 @@ variable {b : ByteArray} {e : EVM.Exception}
       b[0]? ≠ some 0 ∧ fromByteArrayBigEndian b < UInt64.size
         ∧ UInt64.ofNat (fromByteArrayBigEndian b) = x := by
   simp [validateUInt64, Except.map_ok_iff, and_assoc]
+  intros; exact eq_comm
 
 @[simp] theorem validateBytes_ok {n : ℕ} {x : ByteArray} :
     validateBytes b n e = .ok x ↔ b.size = n ∧ b = x := by
@@ -375,7 +377,7 @@ theorem Transaction.to𝕋_typed {T : Transaction} {typed : ByteArray} {fields :
   have hsize : 1 ≤ typed.size := by
     rw [ByteArray.getElem?_eq_toList] at h₀
     have := (List.getElem?_eq_some_iff.mp h₀).1
-    simpa using this
+    simp at this; omega
   have hbytes : ByteArray.mk #[T.type] ++ typed.extract 1 typed.size = typed := by
     have : ByteArray.mk #[T.type] = [T.type].toByteArray := by
       apply ByteArray.eq_of_toList_eq; simp

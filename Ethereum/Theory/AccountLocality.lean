@@ -1,7 +1,8 @@
 import Ethereum.Semantics
 import Ethereum.Theory.PrecompileLemmas
 import Ethereum.Wheels
-import Batteries.Data.RBMap.Lemmas
+import Std.Data.ExtTreeSet.Lemmas
+import Std.Data.ExtTreeMap.Lemmas
 
 /-!
 # Account locality
@@ -135,7 +136,7 @@ theorem unchanged_trans : ∀ l s s' s'',
       rw [hs'1] at hs2
       contradiction
     | empty acc' hs'1 hs'2 hs'3 hs'4 =>
-      have : acc2 = acc' := by grind
+      have : acc2 = acc' := Option.some.inj (hs2.symm.trans hs'1)
       rw [← this] at hs'2 hs'3 hs'4
       rw [← eq1] at hs'2
       rw [← eq2] at hs'3
@@ -231,18 +232,18 @@ def account_dead (σ : AccountMap) (a : AccountAddress) : Prop :=
   | some acc => acc.nonce = ⟨0⟩ ∧ acc.code.size = 0
 
 inductive account_change_consistent (acc : AccountAddress) : AccountMap → AccountMap → Prop where
-  | unchanged {σ σ'}:
+  | unchanged {σ σ' : AccountMap}:
     unchanged acc σ σ'
     → account_change_consistent acc σ σ'
 
-  | init_dead {σ σ'}:
+  | init_dead {σ σ' : AccountMap}:
     account_dead σ acc
     → account_change_consistent acc σ σ'
 
-  | call_prelude {σ r s v z}:
+  | call_prelude {σ : AccountMap} {r s : AccountAddress} {v : UInt256} {z : Bool}:
     account_change_consistent acc σ (sendEth r s v z σ)
 
-  | create_prelude {σ a s v z}:
+  | create_prelude {σ : AccountMap} {a s : AccountAddress} {v : UInt256} {z : Bool}:
     account_change_consistent acc σ (sendEthCreate a s v z σ)
 
   | by_own_code
@@ -275,60 +276,6 @@ inductive account_change_consistent (acc : AccountAddress) : AccountMap → Acco
 
 def account_changes_consistent (acc : AccountAddress) :=
   Relation.ReflTransGen (account_change_consistent acc)
-
-private lemma rbNode_consume_self_stream {α} [BEq α] [ReflBEq α] :
-    ∀ (xs : List α) (s : Batteries.RBNode.Stream α),
-      s.toList = xs →
-      (match StateT.run (s := s)
-          (xs.forM (m := StateT (Batteries.RBNode.Stream α) Option) fun a s => do
-            let (b, s) ← Batteries.RBNode.Stream.next? s
-            bif a == b then some (PUnit.unit, s) else none) with
-       | some (_, Batteries.RBNode.Stream.nil) => true
-       | _ => false) = true := by
-  intro xs
-  induction xs with
-  | nil =>
-      intro s h
-      cases s <;> simp [Batteries.RBNode.Stream.toList] at h ⊢
-  | cons x xs ih =>
-      intro s h
-      cases s with
-      | nil => simp [Batteries.RBNode.Stream.toList] at h
-      | cons v r tail =>
-          simp [Batteries.RBNode.Stream.toList, Batteries.RBNode.Stream.next?] at h ⊢
-          rcases h with ⟨hv, htail⟩
-          subst v
-          have htailStream : (Batteries.RBNode.toStream r tail).toList = xs := by
-            rw [Batteries.RBNode.toStream_toList']
-            simpa [Batteries.RBNode.foldr_cons, Batteries.RBNode.Stream.toList] using htail
-          simp only [StateT.run, BEq.rfl, cond_true, Option.bind_some]
-          exact ih (Batteries.RBNode.toStream r tail) htailStream
-
-private lemma rbNode_all₂_self {α} [BEq α] [ReflBEq α] (t : Batteries.RBNode α) :
-    t.all₂ (· == ·) t = true := by
-  unfold Batteries.RBNode.all₂
-  rw [Batteries.RBNode.forM_eq_forM_toList]
-  exact rbNode_consume_self_stream t.toList t.toStream (by simp)
-
-private lemma rbSet_all₂_self {α} {cmp : α → α → Ordering} [BEq α] [ReflBEq α]
-    (t : Batteries.RBSet α cmp) : t.all₂ (· == ·) t = true := by
-  exact rbNode_all₂_self t.1
-
-instance {α} {cmp : α → α → Ordering} [BEq α] [ReflBEq α] :
-    ReflBEq (Batteries.RBSet α cmp) where
-  rfl := by
-    intro a
-    exact rbSet_all₂_self a
-
-instance instRBMapReflBEq{α β} {cmp : α → α → Ordering} [BEq α] [BEq β] [ReflBEq α] [ReflBEq β] :
-    ReflBEq (Batteries.RBMap α β cmp) where
-  rfl := by
-    intro a
-    exact rbSet_all₂_self a
-
-@[simp] lemma rbMap_empty_beq_empty {α β} {cmp : α → α → Ordering} [BEq α] [BEq β] :
-    ((∅ : Batteries.RBMap α β cmp) == ∅) = true := by
-  rfl
 
 lemma addr_neq_compare : ∀ (a b : AccountAddress), a ≠ b → ¬ compare a b = Ordering.eq := by
   intros a b hneq
@@ -452,7 +399,7 @@ private lemma sendEth_true_get?_some_get?_some_ne
 private lemma depth_succ_measure {e : Fin 1025} {n : Nat}
     (hdepth : 1024 - e.val = n + 1) (hlt : e < 1024) :
     1024 - (e + 1).val = n := by
-  have hltVal : e.val < 1024 := by simpa using hlt
+  have hltVal : e.val < 1024 := Fin.lt_iff_val_lt_val.mp hlt
   have hval : (e + 1).val = e.val + 1 := by
     rw [Fin.val_add_eq_of_add_lt]
     simp
@@ -1258,7 +1205,7 @@ private lemma step_system_consistent_except_owner_max_depth
                     rw [sendEth_true_get?_some_get?_some_ne
                       target state.executionEnv.codeOwner ownerAcc.balance state.accountMap
                       targetAcc ownerAcc htarget howner hsame] at hpre
-                    simpa using hpre
+                    simpa [target, show UInt256.ofNat 0 = ⟨0⟩ from rfl] using hpre
         · cases howner : state.accountMap.get? state.executionEnv.codeOwner with
           | none =>
               simp [hpop, hcreated, howner] at h
@@ -1299,7 +1246,7 @@ private lemma step_system_consistent_except_owner_max_depth
                     rw [sendEth_true_get?_some_get?_some_ne
                       target state.executionEnv.codeOwner ownerAcc.balance state.accountMap
                       targetAcc ownerAcc htarget howner hsame] at hpre
-                    simpa using hpre
+                    simpa [target, show UInt256.ofNat 0 = ⟨0⟩ from rfl] using hpre
 
 set_option maxHeartbeats 1000000 in
 private lemma step_system_consistent_except_owner_succ_depth
@@ -1496,7 +1443,7 @@ private lemma step_system_consistent_except_owner_succ_depth
                     rw [sendEth_true_get?_some_get?_some_ne
                       target state.executionEnv.codeOwner ownerAcc.balance state.accountMap
                       targetAcc ownerAcc htarget howner hsame] at hpre
-                    simpa using hpre
+                    simpa [target, show UInt256.ofNat 0 = ⟨0⟩ from rfl] using hpre
         · cases howner : state.accountMap.get? state.executionEnv.codeOwner with
           | none =>
               simp [hpop, hcreated, howner] at h
@@ -1537,7 +1484,7 @@ private lemma step_system_consistent_except_owner_succ_depth
                     rw [sendEth_true_get?_some_get?_some_ne
                       target state.executionEnv.codeOwner ownerAcc.balance state.accountMap
                       targetAcc ownerAcc htarget howner hsame] at hpre
-                    simpa using hpre
+                    simpa [target, show UInt256.ofNat 0 = ⟨0⟩ from rfl] using hpre
 
 theorem account_changes_consistent_of_Z
     {op : Operation}
@@ -2377,7 +2324,9 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
                   · simp
                 apply account_changes_consistent_trans
                 · exact account_changes_consistent_sendEth_prelude acc r s v true σ
-                · simpa [sendEth] using hXiAcc
+                · convert hXiAcc using 2
+                  simp only [sendEth, if_true, bne_iff_ne, ne_eq, ite_not]
+                  rfl
       · intro hLambda acc
         by_cases hacc_ne_a : acc ≠ a
         ·
@@ -2499,7 +2448,9 @@ theorem account_changes_consistent_except_owner_of_Theta_and_Lambda :
                       hLambdaᵢ acc
                 apply account_changes_consistent_trans
                 · exact account_changes_consistent_sendEth_prelude acc r s v true σ
-                · simpa [sendEth] using hXiAcc
+                · convert hXiAcc using 2
+                  simp only [sendEth, if_true, bne_iff_ne, ne_eq, ite_not]
+                  rfl
       · intro hLambda acc
         by_cases hacc_ne_a : acc ≠ a
         · unfold Lambda at hLambda

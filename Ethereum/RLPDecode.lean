@@ -23,7 +23,7 @@ theorem getElem?_eq_toList (b : ByteArray) (i : ℕ) : b[i]? = b.data.toList[i]?
 
 theorem get!_eq_toList (b : ByteArray) (i : ℕ) (h : i < b.size) :
     b.get! i = b.data.toList[i]'(by simpa using h) := by
-  simp [ByteArray.get!, h]; rfl
+  simp [ByteArray.get!, h]
 
 theorem get!_of_toList_eq_cons {x : ByteArray} {a : UInt8} {l : List UInt8}
     (h : x.data.toList = a :: l) : x.get! 0 = a := by
@@ -44,7 +44,8 @@ theorem toList_loop_eq (b : ByteArray) (i : ℕ) (r : List UInt8) :
     have hd := List.drop_eq_getElem_cons (by simpa using h : i < b.data.toList.length)
     rw [hd, get!_eq_toList b i h]
   · rename_i h
-    simp [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_lt h)]
+    simp [List.drop_eq_nil_of_le (show b.data.toList.length ≤ i by
+      rw [Array.length_toList]; exact Nat.le_of_not_lt h)]
 termination_by b.size - i
 
 theorem toList_eq_data_toList (b : ByteArray) : b.toList = b.data.toList := by
@@ -94,7 +95,7 @@ theorem toBytes'_fromBytes'_pad (l : List UInt8) :
         rw [← hn]; simp only [UInt8.size]; omega
       simp only [hdiv, List.length_cons, List.cons_append, Nat.add_sub_add_right]
       congr 1
-      apply UInt8.toNat_inj.mp; simpa using hmod
+      apply UInt8.toNat_inj.mp; simp; exact hmod
 
 /-- Canonical little-endian bytes, without trailing zeros, encode back to themselves. -/
 theorem toBytes'_fromBytes' {l : List UInt8} (h : l.getLast? ≠ some 0) :

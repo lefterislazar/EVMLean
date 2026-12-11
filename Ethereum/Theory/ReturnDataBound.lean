@@ -181,47 +181,47 @@ lemma Z_stack_active_eq {validJumps : Array UInt256} {w : Operation}
   set state₁ : State := state.subtractGas (memoryExpansionCost state w)
   by_cases hjump :
       w = Operation.JUMP ∧ Z.notIn state₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [state₁] using hjump)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hjump)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hjump)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hjump)] at h
   by_cases hjumpi :
       w = Operation.JUMPI ∧
         state₁.machineState.stack[1]? ≠ some (⟨0⟩ : UInt256) ∧
         Z.notIn state₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [state₁] using hjumpi)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hjumpi)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hjumpi)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hjumpi)] at h
   by_cases hreturndata :
       w = Operation.RETURNDATACOPY ∧
         (state₁.machineState.stack.getD 1 (⟨0⟩ : UInt256)).toNat +
             (state₁.machineState.stack.getD 2 (⟨0⟩ : UInt256)).toNat >
           state₁.machineState.returnData.size
-  · rw [if_pos (by simpa [state₁] using hreturndata)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hreturndata)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hreturndata)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hreturndata)] at h
   by_cases hoverflow :
       state₁.machineState.stack.length - (δ w).getD 0 + (α w).getD 0 > 1024
-  · rw [if_pos (by simpa [state₁] using hoverflow)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hoverflow)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hoverflow)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hoverflow)] at h
   by_cases hstatic :
       ¬state₁.executionEnv.perm ∧
         (w ∈ ([.CREATE, .CREATE2, .SSTORE, .SELFDESTRUCT, .LOG0, .LOG1, .LOG2,
             .LOG3, .LOG4, .TSTORE] : List Operation) ∨
           (w = .CALL ∧ ¬state₁.machineState.stack[2]? = some (⟨0⟩ : UInt256)))
-  · rw [if_pos (by simpa [state₁] using hstatic)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hstatic)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hstatic)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hstatic)] at h
   by_cases hsstore :
       w = Operation.SSTORE ∧ state₁.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend
-  · rw [if_pos (by simpa [state₁] using hsstore)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hsstore)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hsstore)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hsstore)] at h
   by_cases hcreate :
       w.isCreate ∧ state₁.machineState.stack[2]?.getD (⟨0⟩ : UInt256) > ⟨49152⟩
-  · rw [if_pos (by simpa [state₁] using hcreate)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hcreate)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hcreate)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hcreate)] at h
   injection h with hp
   have hstate : state₁ = stateZ := congrArg Prod.fst hp
   subst stateZ
@@ -254,47 +254,47 @@ lemma Z_gasAvailable_eq {validJumps : Array UInt256} {w : Operation}
   set state₁ : State := state.subtractGas (memoryExpansionCost state w)
   by_cases hjump :
       w = Operation.JUMP ∧ Z.notIn state₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [state₁] using hjump)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hjump)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hjump)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hjump)] at h
   by_cases hjumpi :
       w = Operation.JUMPI ∧
         state₁.machineState.stack[1]? ≠ some (⟨0⟩ : UInt256) ∧
         Z.notIn state₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [state₁] using hjumpi)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hjumpi)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hjumpi)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hjumpi)] at h
   by_cases hreturndata :
       w = Operation.RETURNDATACOPY ∧
         (state₁.machineState.stack.getD 1 (⟨0⟩ : UInt256)).toNat +
             (state₁.machineState.stack.getD 2 (⟨0⟩ : UInt256)).toNat >
           state₁.machineState.returnData.size
-  · rw [if_pos (by simpa [state₁] using hreturndata)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hreturndata)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hreturndata)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hreturndata)] at h
   by_cases hoverflow :
       state₁.machineState.stack.length - (δ w).getD 0 + (α w).getD 0 > 1024
-  · rw [if_pos (by simpa [state₁] using hoverflow)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hoverflow)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hoverflow)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hoverflow)] at h
   by_cases hstatic :
       ¬state₁.executionEnv.perm ∧
         (w ∈ ([.CREATE, .CREATE2, .SSTORE, .SELFDESTRUCT, .LOG0, .LOG1, .LOG2,
             .LOG3, .LOG4, .TSTORE] : List Operation) ∨
           (w = .CALL ∧ ¬state₁.machineState.stack[2]? = some (⟨0⟩ : UInt256)))
-  · rw [if_pos (by simpa [state₁] using hstatic)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hstatic)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hstatic)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hstatic)] at h
   by_cases hsstore :
       w = Operation.SSTORE ∧ state₁.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend
-  · rw [if_pos (by simpa [state₁] using hsstore)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hsstore)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hsstore)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hsstore)] at h
   by_cases hcreate :
       w.isCreate ∧ state₁.machineState.stack[2]?.getD (⟨0⟩ : UInt256) > ⟨49152⟩
-  · rw [if_pos (by simpa [state₁] using hcreate)] at h
+  · rw [if_pos (by simpa [state₁, State.subtractGas] using hcreate)] at h
     contradiction
-  rw [if_neg (by simpa [state₁] using hcreate)] at h
+  rw [if_neg (by simpa [state₁, State.subtractGas] using hcreate)] at h
   injection h with hp
   have hstate : state₁ = stateZ := congrArg Prod.fst hp
   subst stateZ
@@ -1647,7 +1647,7 @@ private lemma ByteArray.toList_loop_length (b : ByteArray) :
       (ByteArray.toList.loop b i r).length = r.length + (b.size - i) := by
   intro i
   induction h : b.size - i using Nat.strong_induction_on generalizing i with
-  | h n ih =>
+  | ind n ih =>
       intro r hi
       rw [ByteArray.toList.loop.eq_def]
       by_cases hlt : i < b.size
@@ -2354,7 +2354,7 @@ lemma Xi_success_output_size_le_maxReturnDataSizeByGas
             have h0 : (default : State).machineState.activeWords.toNat = 0 := by rfl
             rw [h0]
             simpa only [Nat.mul_zero, Nat.zero_mul, Nat.zero_add, Nat.add_zero, Nat.zero_div]
-              using g.val.isLt
+              using (Sat256.ofUInt256_toNat g).symm ▸ g.val.isLt
           have hout := X_success_output_size_le_maxReturnDataSizeByGas hpaid₀ hx
           simp [hx] at h
           rcases h with ⟨_, houtEq⟩
@@ -2398,7 +2398,7 @@ lemma Xi_revert_output_size_le_maxReturnDataSizeByGas
             have h0 : (default : State).machineState.activeWords.toNat = 0 := by rfl
             rw [h0]
             simpa only [Nat.mul_zero, Nat.zero_mul, Nat.zero_add, Nat.add_zero, Nat.zero_div]
-              using g.val.isLt
+              using (Sat256.ofUInt256_toNat g).symm ▸ g.val.isLt
           have hout := X_revert_output_size_le_maxReturnDataSizeByGas hpaid₀ hx
           simp [hx] at h
           rcases h with ⟨_, houtEq⟩
@@ -2526,7 +2526,7 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
   let a : AccountAddress := (KEC lₐ).extract 12 32 |> fromByteArrayBigEndian |> Fin.ofNat _
   let AStar := A.addAccessedAccount a
   let existentAccount := σ.getD a default
-  let collision : ByteArray × Batteries.RBSet AccountAddress compare :=
+  let collision : ByteArray × Std.ExtTreeSet AccountAddress compare :=
     if existentAccount.nonce ≠ ⟨0⟩ || existentAccount.code.size ≠ 0 then
       (⟨#[0xfe]⟩, A.createdAccounts)
     else
@@ -2548,11 +2548,7 @@ lemma lambda_projection_output_size_le_maxReturnDataSizeByGas
       code := initCode, block := blockEnv, tx := txEnv, depth := e, perm := w}
   unfold Lambda
   simp only
-  exact (by
-    simpa only [n, lₐ, a, AStar, existentAccount, collision, initCode, createdAccountsStar,
-      newAccount, σStar, exEnv] using
-      (Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas a
-        σ σStar g A AStar exEnv))
+  exact Lambda_Xi_tuple_match_output_size_le_maxReturnDataSizeByGas a σ σStar g A AStar exEnv
 
 lemma lambda_projection_output_size_lt_uint256
     (σ : AccountMap) (A : Substate) (s : AccountAddress)
@@ -2698,9 +2694,7 @@ lemma theta_code_projection_output_size_le_maxReturnDataSizeByGas
       block := blockEnv, tx := txEnv}
   unfold Θ
   simp only
-  exact (by
-    simpa only [σ'₁, σ₁, I] using
-      (Xi_tuple_match_output_size_le_maxReturnDataSizeByGas σ₁ g A I))
+  exact Xi_tuple_match_output_size_le_maxReturnDataSizeByGas σ₁ g A I
 
 lemma theta_code_projection_output_size_lt_uint256
     (σ : AccountMap) (A : Substate) (s r : AccountAddress)
@@ -2804,7 +2798,7 @@ lemma expModAux_lt {m : Nat} (hm : 0 < m) :
     ∀ n a c, expModAux m a c n < m := by
   intro n
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | ind n ih =>
       intro a c
       cases n with
       | zero =>

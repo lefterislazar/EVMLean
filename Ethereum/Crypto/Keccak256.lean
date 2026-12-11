@@ -440,7 +440,8 @@ private theorem padded_byte (input : ByteArray) (blocks p : Nat) (hblocks : 0 < 
         (if c then k else 0).testBit r = false :=
       fun c _ k hk => Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (by split <;> omega)
         (Nat.pow_le_pow_right (by decide) (by omega)))
-    simp [hr, hb, hs _ 1 (by decide), hs _ 0x80 (by decide)]
+    simp [hr, hb, hs (p = input.size) 1 (by decide)]
+    exact hs _ _ (by decide)
 
 private theorem getElem!_eq_getD (input : ByteArray) (p : Nat) :
     input[p]! = input.data.toList.getD p 0 := by
@@ -498,21 +499,21 @@ private theorem ofState_absorb (input : ByteArray) :
   rcases Nat.lt_trichotomy m (input.size - 136 * (input.size / 136)) with h | h | h
   · have h1 : ¬136 * (input.size / 136) + m = input.size := by omega
     have h2 : ¬m = 136 - 1 := by omega
-    simp only [if_pos h, if_neg h1, if_neg h2, getElem!_eq_getD, Nat.or_zero]
+    simp [h, h1, h2, getElem!_eq_getD]
   · have h0 : ¬m < input.size - 136 * (input.size / 136) := by omega
     have h1 : 136 * (input.size / 136) + m = input.size := by omega
     simp only [if_neg h0, if_pos h, if_pos h1, getD_of_size_le _ _ (Nat.le_of_eq h1.symm)]
     by_cases h3 : m = 136 - 1
-    · simp only [if_pos h3]; rfl
-    · simp only [if_neg h3]; rfl
+    · subst h3; simp [h1]
+    · simp [h1, h3]
   · have h0 : ¬m < input.size - 136 * (input.size / 136) := by omega
     have h1 : ¬m = input.size - 136 * (input.size / 136) := by omega
     have h2 : ¬136 * (input.size / 136) + m = input.size := by omega
     simp only [if_neg h0, if_neg h1, if_neg h2,
       getD_of_size_le input (136 * (input.size / 136) + m) (by omega)]
     by_cases h3 : m = 136 - 1
-    · simp only [if_pos h3]; rfl
-    · simp only [if_neg h3]; rfl
+    · subst h3; simp [h2]
+    · simp [h2, h3]
 
 private theorem toUInt8_shiftRight (w : UInt64) (k : Nat) (hk : k < 64) :
     (w.shiftRight k.toUInt64).toUInt8 = (w.toNat >>> k).toUInt8 := by
