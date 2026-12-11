@@ -189,9 +189,8 @@ def Cgascap (fork : Fork) (t r : AccountAddress) (val g : UInt256) (σ : Account
     g.toNat
 
 def Ccallgas (fork : Fork) (t r : AccountAddress) (val g : UInt256) (σ : AccountMap) (μ : MachineState) (A : Substate) : ℕ :=
-  match val with
-    | ⟨0⟩ => Cgascap fork t r val g σ μ A
-    | _ => Cgascap fork t r val g σ μ A + GasConstants.Gcallstipend
+  if val = ⟨0⟩ then Cgascap fork t r val g σ μ A
+  else Cgascap fork t r val g σ μ A + GasConstants.Gcallstipend
 
 /--
 NB Assumes.machineState.stack coherence.

@@ -1,4 +1,4 @@
-import Batteries.Data.RBMap
+import Std.Data.ExtTreeSet
 import Ethereum.UInt256
 import Ethereum.Wheels
 import Ethereum.State.Account
@@ -7,7 +7,7 @@ namespace Ethereum
 
 /--
 Not important for reasoning about Substate, this is currently done to get some nice performance properties
-of the `Batteries.RBMap`.
+of the `Std.ExtTreeSet`.
 
 TODO - to reason about the model, we will be better off with `Finset` or some such -
 without the requirement of ordering.
@@ -15,8 +15,16 @@ without the requirement of ordering.
 The current goal is to make sure that the model is executable and conformance-testable
 before we make it easy to reason about.
 -/
-def Substate.storageKeysCmp (sk₁ sk₂ : AccountAddress × UInt256) : Ordering :=
-  lexOrd.compare sk₁ sk₂
+def Substate.storageKeysCmp : AccountAddress × UInt256 → AccountAddress × UInt256 → Ordering :=
+  compareLex (compareOn Prod.fst) (compareOn Prod.snd)
+
+instance : Std.TransCmp Substate.storageKeysCmp := inferInstanceAs (Std.TransCmp (compareLex _ _))
+
+instance : Std.LawfulEqCmp Substate.storageKeysCmp where
+  compare_self := by simp [Substate.storageKeysCmp, compareLex, compareOn, Std.ReflCmp.compare_self]
+  eq_of_compare {a b} h := by
+    simp only [Substate.storageKeysCmp, compareLex, compareOn, Ordering.then_eq_eq] at h
+    exact Prod.ext (Std.LawfulEqCmp.eq_of_compare h.1) (Std.LawfulEqCmp.eq_of_compare h.2)
 
 structure LogEntry where
   address : AccountAddress
@@ -48,13 +56,13 @@ The `Substate` `A`. Section 6.1.
 - `createdAccounts`    addresses created during this transaction
 -/
 structure Substate where
-  selfDestructSet     : Batteries.RBSet AccountAddress compare
-  touchedAccounts     : Batteries.RBSet AccountAddress compare
+  selfDestructSet     : Std.ExtTreeSet AccountAddress compare
+  touchedAccounts     : Std.ExtTreeSet AccountAddress compare
   refundBalance       : UInt256
-  accessedAccounts    : Batteries.RBSet AccountAddress compare
-  accessedStorageKeys : Batteries.RBSet (AccountAddress × UInt256) Substate.storageKeysCmp
+  accessedAccounts    : Std.ExtTreeSet AccountAddress compare
+  accessedStorageKeys : Std.ExtTreeSet (AccountAddress × UInt256) Substate.storageKeysCmp
   logSeries           : LogSeries
-  createdAccounts     : Batteries.RBSet AccountAddress compare
+  createdAccounts     : Std.ExtTreeSet AccountAddress compare
   deriving BEq, Inhabited, Repr
 
 /--

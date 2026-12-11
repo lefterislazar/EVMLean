@@ -303,7 +303,9 @@ def create
   decreasing_by
     apply Prod.Lex.left
     have hDepth_lt : evmState.executionEnv.depth.val < 1024 := by
-      simpa [Iₑ, I] using hDepth.2.1
+      have h := hDepth.2.1
+      rw [Fin.lt_iff_val_lt_val] at h
+      simpa [Iₑ, I] using h
     change 1024 - (evmState.executionEnv.depth.val + 1) < 1024 - evmState.executionEnv.depth.val
     exact Nat.sub_lt_sub_left hDepth_lt (Nat.lt_succ_self _)
 
@@ -1095,7 +1097,6 @@ end
 
 end Interpreter
 
-open Batteries (RBMap RBSet)
 
 
 /--
@@ -1127,7 +1128,7 @@ authorities that already existed.
 -/
 def applyAuthorizations
     (chainId : ℕ) (auths : List Authorization) (σ : AccountMap) :
-    AccountMap × Batteries.RBSet AccountAddress compare × ℕ :=
+    AccountMap × Std.ExtTreeSet AccountAddress compare × ℕ :=
   auths.foldl (init := (σ, ∅, 0)) λ (σ, accessed, refund) auth ↦
     match authorizationAuthority? chainId auth with
     | none => (σ, accessed, refund)
@@ -1205,7 +1206,7 @@ def Υ
   let a := -- (80)
     (A0 fork).accessedAccounts.insert S_T
       |>.insert H.beneficiary
-      |>.union <| Batteries.RBSet.ofList (accessList.map Prod.fst) compare
+      |>.union <| Std.ExtTreeSet.ofList (accessList.map Prod.fst) compare
   let a := a.union authorities
   -- (81)
   let g := .ofNat <| T.base.gasLimit.toNat - g₀
@@ -1222,7 +1223,7 @@ def Υ
   let AStar := -- (77)
     { A0 fork with
         accessedAccounts := AStarₐ
-        accessedStorageKeys := Batteries.RBSet.ofList AStar_K Substate.storageKeysCmp
+        accessedStorageKeys := Std.ExtTreeSet.ofList AStar_K Substate.storageKeysCmp
         refundBalance := .ofNat authRefund }
   let (/- provisional state -/ σ_P, g', A, z) ← -- (76)
     match T.base.recipient with
@@ -1285,7 +1286,7 @@ def Υ
     if beneficiaryFee != UInt256.ofNat 0 then
       σStar.increaseBalance H.beneficiary beneficiaryFee
     else σStar
-  let σ' := A.selfDestructSet.1.foldl Std.ExtTreeMap.erase σStar' -- (87)
+  let σ' := A.selfDestructSet.foldl Std.ExtTreeMap.erase σStar' -- (87)
   let deadAccounts := A.touchedAccounts.filter (State.dead σStar' ·)
   let σ' := deadAccounts.foldl Std.ExtTreeMap.erase σ' -- (88)
   let σ' := σ'.map λ _ acc ↦ { acc with tstorage := .empty }

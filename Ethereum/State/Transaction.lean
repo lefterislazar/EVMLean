@@ -7,7 +7,6 @@ import Ethereum.State.Substate
 
 namespace Ethereum
 
-open Batteries (RBMap RBSet)
 
 -- "All transaction types specify a number of common fields:"
 /--

@@ -46,10 +46,7 @@ lemma Ccallgas_lt_Ccall (fork t r val g σ μ A) :
   · subst val
     unfold Ccall Ccallgas Cextra Cxfer Cnew Caccess
     simp [bne, GasConstants.Gwarmaccess, GasConstants.Gcoldaccountaccess]
-    split
-    · split <;> omega
-    · rename_i hneq
-      exact False.elim (hneq rfl)
+    split <;> omega
   · have hbne : (val != (⟨0⟩ : UInt256)) = true := by
       have hbeq : (val == (⟨0⟩ : UInt256)) = false := by
         by_cases hbeq : val == (⟨0⟩ : UInt256)
@@ -768,48 +765,48 @@ theorem Z_cost_le {validJumps : Array UInt256} {w : Operation}
   by_cases hjump :
       w = Operation.JUMP ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjump)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjump)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjump)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjump)] at h
   by_cases hjumpi :
       w = Operation.JUMPI ∧
         evmState₁.machineState.stack[1]? ≠ some (⟨0⟩ : UInt256) ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjumpi)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjumpi)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
   by_cases hreturndata :
       w = Operation.RETURNDATACOPY ∧
         (evmState₁.machineState.stack.getD 1 (⟨0⟩ : UInt256)).toNat +
             (evmState₁.machineState.stack.getD 2 (⟨0⟩ : UInt256)).toNat >
           evmState₁.machineState.returnData.size
-  · rw [if_pos (by simpa [evmState₁] using hreturndata)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hreturndata)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
   by_cases hoverflow :
       evmState₁.machineState.stack.length - (δ w).getD 0 + (α w).getD 0 > 1024
-  · rw [if_pos (by simpa [evmState₁] using hoverflow)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hoverflow)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
   by_cases hstatic :
       ¬ evmState₁.executionEnv.perm ∧
         (w ∈ ([.CREATE, .CREATE2, .SSTORE, .SELFDESTRUCT, .LOG0, .LOG1, .LOG2,
             .LOG3, .LOG4, .TSTORE] : List Operation) ∨
           (w = .CALL ∧ ¬evmState₁.machineState.stack[2]? = some (⟨0⟩ : UInt256)))
-  · rw [if_pos (by simpa [evmState₁] using hstatic)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hstatic)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
   by_cases hsstore :
       w = Operation.SSTORE ∧
         evmState₁.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend
-  · rw [if_pos (by simpa [evmState₁] using hsstore)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hsstore)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
   by_cases hcreate :
       w.isCreate ∧ evmState₁.machineState.stack[2]?.getD (⟨0⟩ : UInt256) > ⟨49152⟩
-  · rw [if_pos (by simpa [evmState₁] using hcreate)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hcreate)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
   injection h with hp
   have hstate : evmState₁ = evmState' := congrArg Prod.fst hp
   have hcost : C' fork evmState₁ w = cost := congrArg Prod.snd hp
@@ -843,48 +840,48 @@ theorem Z_cost_eq_C' {validJumps : Array UInt256} {w : Operation}
   by_cases hjump :
       w = Operation.JUMP ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjump)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjump)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjump)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjump)] at h
   by_cases hjumpi :
       w = Operation.JUMPI ∧
         evmState₁.machineState.stack[1]? ≠ some (⟨0⟩ : UInt256) ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjumpi)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjumpi)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
   by_cases hreturndata :
       w = Operation.RETURNDATACOPY ∧
         (evmState₁.machineState.stack.getD 1 (⟨0⟩ : UInt256)).toNat +
             (evmState₁.machineState.stack.getD 2 (⟨0⟩ : UInt256)).toNat >
           evmState₁.machineState.returnData.size
-  · rw [if_pos (by simpa [evmState₁] using hreturndata)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hreturndata)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
   by_cases hoverflow :
       evmState₁.machineState.stack.length - (δ w).getD 0 + (α w).getD 0 > 1024
-  · rw [if_pos (by simpa [evmState₁] using hoverflow)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hoverflow)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
   by_cases hstatic :
       ¬ evmState₁.executionEnv.perm ∧
         (w ∈ ([.CREATE, .CREATE2, .SSTORE, .SELFDESTRUCT, .LOG0, .LOG1, .LOG2,
             .LOG3, .LOG4, .TSTORE] : List Operation) ∨
           (w = .CALL ∧ ¬evmState₁.machineState.stack[2]? = some (⟨0⟩ : UInt256)))
-  · rw [if_pos (by simpa [evmState₁] using hstatic)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hstatic)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
   by_cases hsstore :
       w = Operation.SSTORE ∧
         evmState₁.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend
-  · rw [if_pos (by simpa [evmState₁] using hsstore)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hsstore)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
   by_cases hcreate :
       w.isCreate ∧ evmState₁.machineState.stack[2]?.getD (⟨0⟩ : UInt256) > ⟨49152⟩
-  · rw [if_pos (by simpa [evmState₁] using hcreate)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hcreate)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
   injection h with hp
   have hstate : evmState₁ = evmState' := congrArg Prod.fst hp
   have hcost : C' fork evmState₁ w = cost := congrArg Prod.snd hp
@@ -919,48 +916,48 @@ theorem Z_cost_pos_of_continues {validJumps : Array UInt256} {w : Operation}
   by_cases hjump :
       w = Operation.JUMP ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjump)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjump)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjump)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjump)] at h
   by_cases hjumpi :
       w = Operation.JUMPI ∧
         evmState₁.machineState.stack[1]? ≠ some (⟨0⟩ : UInt256) ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjumpi)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjumpi)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
   by_cases hreturndata :
       w = Operation.RETURNDATACOPY ∧
         (evmState₁.machineState.stack.getD 1 (⟨0⟩ : UInt256)).toNat +
             (evmState₁.machineState.stack.getD 2 (⟨0⟩ : UInt256)).toNat >
           evmState₁.machineState.returnData.size
-  · rw [if_pos (by simpa [evmState₁] using hreturndata)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hreturndata)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
   by_cases hoverflow :
       evmState₁.machineState.stack.length - (δ w).getD 0 + (α w).getD 0 > 1024
-  · rw [if_pos (by simpa [evmState₁] using hoverflow)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hoverflow)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
   by_cases hstatic :
       ¬ evmState₁.executionEnv.perm ∧
         (w ∈ ([.CREATE, .CREATE2, .SSTORE, .SELFDESTRUCT, .LOG0, .LOG1, .LOG2,
             .LOG3, .LOG4, .TSTORE] : List Operation) ∨
           (w = .CALL ∧ ¬evmState₁.machineState.stack[2]? = some (⟨0⟩ : UInt256)))
-  · rw [if_pos (by simpa [evmState₁] using hstatic)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hstatic)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
   by_cases hsstore :
       w = Operation.SSTORE ∧
         evmState₁.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend
-  · rw [if_pos (by simpa [evmState₁] using hsstore)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hsstore)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
   by_cases hcreate :
       w.isCreate ∧ evmState₁.machineState.stack[2]?.getD (⟨0⟩ : UInt256) > ⟨49152⟩
-  · rw [if_pos (by simpa [evmState₁] using hcreate)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hcreate)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
   injection h with hp
   have hcost : C' fork evmState₁ w = cost := congrArg Prod.snd hp
   rw [← hcost]
@@ -993,48 +990,48 @@ theorem Z_state_gas_le {validJumps : Array UInt256} {w : Operation}
   by_cases hjump :
       w = Operation.JUMP ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjump)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjump)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjump)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjump)] at h
   by_cases hjumpi :
       w = Operation.JUMPI ∧
         evmState₁.machineState.stack[1]? ≠ some (⟨0⟩ : UInt256) ∧
         Z.notIn evmState₁.machineState.stack[0]? validJumps = true
-  · rw [if_pos (by simpa [evmState₁] using hjumpi)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hjumpi)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hjumpi)] at h
   by_cases hreturndata :
       w = Operation.RETURNDATACOPY ∧
         (evmState₁.machineState.stack.getD 1 (⟨0⟩ : UInt256)).toNat +
             (evmState₁.machineState.stack.getD 2 (⟨0⟩ : UInt256)).toNat >
           evmState₁.machineState.returnData.size
-  · rw [if_pos (by simpa [evmState₁] using hreturndata)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hreturndata)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hreturndata)] at h
   by_cases hoverflow :
       evmState₁.machineState.stack.length - (δ w).getD 0 + (α w).getD 0 > 1024
-  · rw [if_pos (by simpa [evmState₁] using hoverflow)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hoverflow)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hoverflow)] at h
   by_cases hstatic :
       ¬ evmState₁.executionEnv.perm ∧
         (w ∈ ([.CREATE, .CREATE2, .SSTORE, .SELFDESTRUCT, .LOG0, .LOG1, .LOG2,
             .LOG3, .LOG4, .TSTORE] : List Operation) ∨
           (w = .CALL ∧ ¬evmState₁.machineState.stack[2]? = some (⟨0⟩ : UInt256)))
-  · rw [if_pos (by simpa [evmState₁] using hstatic)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hstatic)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hstatic)] at h
   by_cases hsstore :
       w = Operation.SSTORE ∧
         evmState₁.machineState.gasAvailable.toNat ≤ GasConstants.Gcallstipend
-  · rw [if_pos (by simpa [evmState₁] using hsstore)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hsstore)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hsstore)] at h
   by_cases hcreate :
       w.isCreate ∧ evmState₁.machineState.stack[2]?.getD (⟨0⟩ : UInt256) > ⟨49152⟩
-  · rw [if_pos (by simpa [evmState₁] using hcreate)] at h
+  · rw [if_pos (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
     contradiction
-  rw [if_neg (by simpa [evmState₁] using hcreate)] at h
+  rw [if_neg (by simpa [evmState₁, State.subtractGas] using hcreate)] at h
   injection h with hp
   have hstate : evmState₁ = evmState' := congrArg Prod.fst hp
   rw [← hstate]
@@ -1124,9 +1121,9 @@ theorem X_gas_le {fuel : Nat} {validJumps : Array UInt256} {state : State}
             rcases ro with ⟨HaltSuccess.success, o⟩
             cases HaltSuccess.success <;> simp at h
             · cases h
-              simpa using hstepLe
+              simpa [ExecutionResultGas] using hstepLe
             · cases h
-              simpa using hstepLe
+              simpa [ExecutionResultGas] using hstepLe
 
 def XiResultGas :
     ExecutionResult (AccountMap × UInt256 × Substate) →

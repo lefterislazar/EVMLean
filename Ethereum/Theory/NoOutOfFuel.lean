@@ -28,105 +28,105 @@ lemma Z_no_OutOfFuel {w s} validJumps :
 @[simp] private lemma execUnOp_no_OutOfFuel (f : Primop.Unary) (s : State) :
     execUnOp f s ≠ .error .OutOfFuel := by
   unfold execUnOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma execBinOp_no_OutOfFuel (f : Primop.Binary) (s : State) :
     execBinOp f s ≠ .error .OutOfFuel := by
   unfold execBinOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma execTriOp_no_OutOfFuel (f : Primop.Ternary) (s : State) :
     execTriOp f s ≠ .error .OutOfFuel := by
   unfold execTriOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma executionEnvOp_no_OutOfFuel (op : ExecutionEnv → UInt256) (s : State) :
     executionEnvOp op s ≠ .error .OutOfFuel := by
   unfold executionEnvOp
-  simp
+  simp [Id.run]
 
 @[simp] private lemma unaryExecutionEnvOp_no_OutOfFuel
     (op : ExecutionEnv → UInt256 → UInt256) (s : State) :
     unaryExecutionEnvOp op s ≠ .error .OutOfFuel := by
   unfold unaryExecutionEnvOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma machineStateOp_no_OutOfFuel (op : MachineState → UInt256) (s : State) :
     machineStateOp op s ≠ .error .OutOfFuel := by
   unfold machineStateOp
-  simp
+  simp [Id.run]
 
 @[simp] private lemma binaryMachineStateOp_no_OutOfFuel
     (op : MachineState → UInt256 → UInt256 → MachineState) (s : State) :
     binaryMachineStateOp op s ≠ .error .OutOfFuel := by
   unfold binaryMachineStateOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma binaryMachineStateOp'_no_OutOfFuel
     (op : MachineState → UInt256 → UInt256 → UInt256 × MachineState) (s : State) :
     binaryMachineStateOp' op s ≠ .error .OutOfFuel := by
   unfold binaryMachineStateOp'
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma ternaryMachineStateOp_no_OutOfFuel
     (op : MachineState → UInt256 → UInt256 → UInt256 → MachineState) (s : State) :
     ternaryMachineStateOp op s ≠ .error .OutOfFuel := by
   unfold ternaryMachineStateOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma binaryStateOp_no_OutOfFuel
     (op : State → UInt256 → UInt256 → State) (s : State) :
     binaryStateOp op s ≠ .error .OutOfFuel := by
   unfold binaryStateOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma stateOp_no_OutOfFuel (op : State → UInt256) (s : State) :
     stateOp op s ≠ .error .OutOfFuel := by
   unfold stateOp
-  simp
+  simp [Id.run]
 
 @[simp] private lemma unaryStateOp_no_OutOfFuel
     (op : State → UInt256 → State × UInt256) (s : State) :
     unaryStateOp op s ≠ .error .OutOfFuel := by
   unfold unaryStateOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma ternaryCopyOp_no_OutOfFuel
     (op : State → UInt256 → UInt256 → UInt256 → State) (s : State) :
     ternaryCopyOp op s ≠ .error .OutOfFuel := by
   unfold ternaryCopyOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma quaternaryCopyOp_no_OutOfFuel
     (op : State → UInt256 → UInt256 → UInt256 → UInt256 → State) (s : State) :
     quaternaryCopyOp op s ≠ .error .OutOfFuel := by
   unfold quaternaryCopyOp
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma log0Op_no_OutOfFuel (s : State) :
     log0Op s ≠ .error .OutOfFuel := by
   unfold log0Op
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma log1Op_no_OutOfFuel (s : State) :
     log1Op s ≠ .error .OutOfFuel := by
   unfold log1Op
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma log2Op_no_OutOfFuel (s : State) :
     log2Op s ≠ .error .OutOfFuel := by
   unfold log2Op
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma log3Op_no_OutOfFuel (s : State) :
     log3Op s ≠ .error .OutOfFuel := by
   unfold log3Op
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma log4Op_no_OutOfFuel (s : State) :
     log4Op s ≠ .error .OutOfFuel := by
   unfold log4Op
-  split <;> simp
+  split <;> simp [Id.run]
 
 @[simp] private lemma dup_no_OutOfFuel (n : ℕ) (s : State) :
     dup n s ≠ .error .OutOfFuel := by
@@ -212,50 +212,52 @@ lemma step_no_OutOfFuel {g state} instr :
   rcases instr with ⟨instr, arg⟩
   cases instr with
   | StopArith op =>
-      cases op <;> intro h <;> simp [step] at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | CompBit op =>
-      cases op <;> intro h <;> simp [step] at h <;> split at h <;> simp at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | Keccak op =>
       cases op
       intro h
-      simp [step] at h
+      simp [step, Id.run] at h
   | Env op =>
       cases op <;> intro h <;>
-        simp [step] at h;
+        simp [step, Id.run] at h;
         repeat (split at h) <;>
-        simp at h
+        simp [Id.run] at h
   | Block op =>
-      cases op <;> intro h <;> simp [step] at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | StackMemFlow op =>
-      cases op <;> intro h <;>
-        simp [step] at h <;>
-        repeat (split at h) <;>
-        simp at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | Push op =>
-      cases op <;> intro h <;>
-        simp [step] at h <;>
-        repeat (split at h) <;>
-        simp at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | Dup op =>
-      cases op <;> intro h <;> simp [step] at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | Exchange op =>
-      cases op <;> intro h <;> simp [step] at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | Log op =>
-      cases op <;> intro h <;> simp [step] at h
+      cases op <;> intro h <;> simp [step, Id.run] at h <;>
+        (repeat (first | exact execUnOp_no_OutOfFuel _ _ h | exact execBinOp_no_OutOfFuel _ _ h | exact execTriOp_no_OutOfFuel _ _ h | exact executionEnvOp_no_OutOfFuel _ _ h | exact unaryExecutionEnvOp_no_OutOfFuel _ _ h | exact machineStateOp_no_OutOfFuel _ _ h | exact binaryMachineStateOp_no_OutOfFuel _ _ h | exact ternaryMachineStateOp_no_OutOfFuel _ _ h | exact binaryStateOp_no_OutOfFuel _ _ h | exact stateOp_no_OutOfFuel _ _ h | exact unaryStateOp_no_OutOfFuel _ _ h | exact ternaryCopyOp_no_OutOfFuel _ _ h | exact quaternaryCopyOp_no_OutOfFuel _ _ h | exact log0Op_no_OutOfFuel _ _ h | exact log1Op_no_OutOfFuel _ _ h | exact log2Op_no_OutOfFuel _ _ h | exact log3Op_no_OutOfFuel _ _ h | exact log4Op_no_OutOfFuel _ _ h | exact dup_no_OutOfFuel _ _ h | exact swap_no_OutOfFuel _ _ h | exact create_no_OutOfFuel _ _ h | exact step_create_no_OutOfFuel _ _ h | exact step_create2_no_OutOfFuel _ _ h | exact step_call_no_OutOfFuel _ _ h | exact step_callcode_no_OutOfFuel _ _ h | exact step_delegatecall_no_OutOfFuel _ _ h | exact step_staticcall_no_OutOfFuel _ _ h | exact step_selfdestruct_no_OutOfFuel _ _ h | (split at h <;> try simp [Id.run] at h)))
   | System op =>
       cases op
       · exact step_create_no_OutOfFuel
       · exact step_call_no_OutOfFuel
       · exact step_callcode_no_OutOfFuel
       · intro h
-        simp [step] at h
+        simp [step, Id.run] at h
       · exact step_delegatecall_no_OutOfFuel
       · exact step_create2_no_OutOfFuel
       · exact step_staticcall_no_OutOfFuel
       · intro h
-        simp [step] at h
+        simp [step, Id.run] at h
       · intro h
-        simp [step] at h
+        simp [step, Id.run] at h
       · exact step_selfdestruct_no_OutOfFuel
 
 
@@ -264,13 +266,13 @@ lemma Xstep_no_OutOfFuel {state} validJumps :
     simp [Xstep]
     intro hstep
     split at hstep
-    · rename_i heq; simp at hstep; rw [hstep] at heq; simp [Z_no_OutOfFuel] at heq
+    · rename_i heq; simp [Id.run] at hstep; rw [hstep] at heq; simp [Z_no_OutOfFuel] at heq
     · split at hstep <;>
       · simp [bind, Except.bind] at hstep
         split at hstep
-        · rename_i heq; simp at hstep; simp [hstep] at heq
+        · rename_i heq; simp [Id.run] at hstep; simp [hstep] at heq
           apply step_no_OutOfFuel; exact heq
-        · repeat (split at hstep <;> try simp at hstep)
+        · repeat (split at hstep <;> try simp [Id.run] at hstep)
 
 lemma X_no_OufOfFuel_of_gas_lt_fuel {f s} validJumps : 
   s.machineState.gasAvailable.toNat < f →
@@ -278,7 +280,7 @@ lemma X_no_OufOfFuel_of_gas_lt_fuel {f s} validJumps :
   intro h
   revert s
   induction f with
-  | zero => intro s h; simp at h
+  | zero => intro s h; simp [Id.run] at h
   | succ f' ih =>
     intro s h
     unfold X
@@ -295,7 +297,7 @@ lemma X_no_OufOfFuel_of_gas_lt_fuel {f s} validJumps :
       · apply ih
         rename_i hret
         · simp
-          simp at hret; rw [hret] at hstep;
+          simp [Id.run] at hret; rw [hret] at hstep;
           apply Xstep_gas_decreases_of_continues at hstep
           omega
       · simp

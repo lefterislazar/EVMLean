@@ -181,7 +181,7 @@ theorem sendEth_accountStorageStateEq
     accountStorageStateEq σ (sendEth r s v z σ) := by
   unfold sendEth
   by_cases hz : z
-  · simp [hz]
+  · simp only [hz, if_true]
     let σ₁ : AccountMap :=
       match σ.get? r with
       | none =>
@@ -210,8 +210,7 @@ theorem sendEth_accountStorageStateEq
           apply accountStorageStateEq_insert_preserve
           · simp [Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hr]
           · simp [Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hr]
-    simpa [σ₁] using accountStorageStateEq_trans hσ₁
-      (accountStorageStateEq_debit_if_present σ₁ s v)
+    exact accountStorageStateEq_trans hσ₁ (accountStorageStateEq_debit_if_present σ₁ s v)
   · simp [hz]
 
 theorem sendEth_accountCodeStateEq
@@ -219,7 +218,7 @@ theorem sendEth_accountCodeStateEq
     accountCodeStateEq σ (sendEth r s v z σ) := by
   unfold sendEth
   by_cases hz : z
-  · simp [hz]
+  · simp only [hz, if_true]
     let σ₁ : AccountMap :=
       match σ.get? r with
       | none =>
@@ -246,8 +245,7 @@ theorem sendEth_accountCodeStateEq
           simp
           apply accountCodeStateEq_insert_preserve
           simp [Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hr]
-    simpa [σ₁] using accountCodeStateEq_trans hσ₁
-      (accountCodeStateEq_debit_if_present σ₁ s v)
+    exact accountCodeStateEq_trans hσ₁ (accountCodeStateEq_debit_if_present σ₁ s v)
   · simp [hz]
 
 theorem sendEth_accountStaticStateEq
@@ -783,7 +781,7 @@ lemma static_swap_accountMap_eq
 lemma static_depth_succ_measure {e : Fin 1025} {n : Nat}
     (hdepth : 1024 - e.val = n + 1) (hlt : e < 1024) :
     1024 - (e + 1).val = n := by
-  have hltVal : e.val < 1024 := by simpa using hlt
+  have hltVal : e.val < 1024 := Fin.lt_iff_val_lt_val.mp hlt
   have hval : (e + 1).val = e.val + 1 := by
     rw [Fin.val_add_eq_of_add_lt]
     simp

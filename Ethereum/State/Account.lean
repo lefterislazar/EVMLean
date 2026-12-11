@@ -1,4 +1,4 @@
-import Batteries.Data.RBMap
+import Std.Data.ExtTreeSet
 import Ethereum.Maps.StorageMap
 import Ethereum.Crypto.Keccak256
 
@@ -14,9 +14,9 @@ namespace Ethereum
   - Prague: adds the EIP-2537 BLS12-381 precompiles `{11, …, 17}`.
   - Osaka: adds the EIP-7951 secp256r1 verifier at `0x100`.
 -/
-def π (fork : Fork) : Batteries.RBSet AccountAddress compare :=
+def π (fork : Fork) : Std.ExtTreeSet AccountAddress compare :=
   let highest := if fork.spec.eip2537 then 17 else 10
-  let base := Batteries.RBSet.ofList ((List.range (highest + 1)).tail.map (Fin.ofNat _)) compare
+  let base := Std.ExtTreeSet.ofList ((List.range (highest + 1)).tail.map (Fin.ofNat _)) compare
   if fork.spec.eip7951 then base.insert (Fin.ofNat _ 0x100) else base
 
 /-- The EIP-7702 delegation designator prefix. -/
