@@ -4843,7 +4843,7 @@ theorem step_create : ∀ (s : State),
                         simp [bind, Except.bind]
                       have hDepth_lt := hDepth_expanded.2.1
                       have hDepth_lt' : (↑s.executionEnv.depth : Nat) < 1024 := by
-                        simpa using hDepth_lt
+                        exact Fin.lt_iff_val_lt_val.mp hDepth_lt
                       simp [hDepth_lt', hrefund_expanded]
                     ·
                       have hrefund_expanded := hrefund
@@ -4859,7 +4859,7 @@ theorem step_create : ∀ (s : State),
                       have hrefund_expanded_not := not_lt.mpr hrefund_expanded
                       have hDepth_lt := hDepth_expanded.2.1
                       have hDepth_lt' : (↑s.executionEnv.depth : Nat) < 1024 := by
-                        simpa using hDepth_lt
+                        exact Fin.lt_iff_val_lt_val.mp hDepth_lt
                       have hDepth_ne : s.executionEnv.depth ≠ 1024 := by
                         omega
                       have hDepth_val_ne : (↑s.executionEnv.depth : Nat) ≠ 1024 := by
@@ -4880,7 +4880,7 @@ theorem step_create : ∀ (s : State),
                           (↑s.executionEnv.depth : Nat) < 1024 ∧
                             (s.machineState.memory.readWithPadding offset.toNat size.toNat).size ≤ 49152) := by
                       intro h
-                      exact hDepth_expanded ⟨h.1, by simpa using h.2.1, h.2.2⟩
+                      exact hDepth_expanded ⟨h.1, Fin.lt_iff_val_lt_val.mpr h.2.1, h.2.2⟩
                     by_cases hrefund :
                         createState.machineState.gasAvailable.toNat + g'.toNat <
                           L createState.machineState.gasAvailable.toNat
@@ -5156,7 +5156,7 @@ theorem step_create2 : ∀ (s : State),
                         simp [bind, Except.bind]
                       have hDepth_lt := hDepth_expanded.2.1
                       have hDepth_lt' : (↑s.executionEnv.depth : Nat) < 1024 := by
-                        simpa using hDepth_lt
+                        exact Fin.lt_iff_val_lt_val.mp hDepth_lt
                       simp [hDepth_lt', hrefund_expanded]
                     ·
                       have hrefund_expanded := hrefund
@@ -5172,7 +5172,7 @@ theorem step_create2 : ∀ (s : State),
                       have hrefund_expanded_not := not_lt.mpr hrefund_expanded
                       have hDepth_lt := hDepth_expanded.2.1
                       have hDepth_lt' : (↑s.executionEnv.depth : Nat) < 1024 := by
-                        simpa using hDepth_lt
+                        exact Fin.lt_iff_val_lt_val.mp hDepth_lt
                       have hDepth_ne : s.executionEnv.depth ≠ 1024 := by
                         omega
                       have hDepth_val_ne : (↑s.executionEnv.depth : Nat) ≠ 1024 := by
@@ -5193,7 +5193,7 @@ theorem step_create2 : ∀ (s : State),
                           (↑s.executionEnv.depth : Nat) < 1024 ∧
                             (s.machineState.memory.readWithPadding offset.toNat size.toNat).size ≤ 49152) := by
                       intro h
-                      exact hDepth_expanded ⟨h.1, by simpa using h.2.1, h.2.2⟩
+                      exact hDepth_expanded ⟨h.1, Fin.lt_iff_val_lt_val.mpr h.2.1, h.2.2⟩
                     by_cases hrefund :
                         createState.machineState.gasAvailable.toNat + g'.toNat <
                           L createState.machineState.gasAvailable.toNat
@@ -5356,7 +5356,7 @@ theorem step_selfdestruct : ∀ (s : State),
                 gasCost, sdState, Iₐ, r]
               cases hcreated : s.substate.createdAccounts.contains s.executionEnv.codeOwner
               · have hcreated_mem : ¬ s.executionEnv.codeOwner ∈ s.substate.createdAccounts := by
-                  rw [← Batteries.RBSet.contains_iff]
+                  rw [Std.ExtTreeSet.mem_iff_contains]
                   simp [hcreated]
                 cases hself :
                     Std.ExtTreeMap.get? s.accountMap s.executionEnv.codeOwner with
@@ -5380,7 +5380,7 @@ theorem step_selfdestruct : ∀ (s : State),
                     · simp [hcreated, hcreated_mem, hneq, sdState, Iₐ, r, hgas0,
                         chargedState, Cselfdestruct, hstack, Sat256.subNat_zero, UInt256_subzero', UInt256_ofNat_1]
               · have hcreated_mem : s.executionEnv.codeOwner ∈ s.substate.createdAccounts := by
-                  rw [← Batteries.RBSet.contains_iff]
+                  rw [Std.ExtTreeSet.mem_iff_contains]
                   simp [hcreated]
                 cases hself :
                     Std.ExtTreeMap.get? s.accountMap s.executionEnv.codeOwner with
